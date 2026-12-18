@@ -137,6 +137,15 @@ static_assert(std::is_same_v<
 	decltype(&AssetSuite::GetMeshDesc),
 	AssetSuite::Result (*)(AssetSuite::ContextHandle, AssetSuite::MeshHandle, AssetSuite::MeshDesc*)>);
 static_assert(std::is_same_v<
+	decltype(&AssetSuite::CopyImagePixels),
+	AssetSuite::Result (*)(
+		AssetSuite::ContextHandle,
+		AssetSuite::ImageHandle,
+		AssetSuite::PixelFormat,
+		void*,
+		uint64_t,
+		uint64_t*)>);
+static_assert(std::is_same_v<
 	decltype(&AssetSuite::ReleaseImage),
 	AssetSuite::Result (*)(AssetSuite::ContextHandle, AssetSuite::ImageHandle*)>);
 static_assert(std::is_same_v<
@@ -180,6 +189,14 @@ int main()
 	const AssetSuite::Result decodeNullMeshPathResult = AssetSuite::DecodeMeshFromFile(context, nullptr, &mesh);
 	const AssetSuite::Result getNullImageResult = AssetSuite::GetImageDesc(context, image, &imageDesc);
 	const AssetSuite::Result getNullMeshResult = AssetSuite::GetMeshDesc(context, mesh, &meshDesc);
+	uint64_t pixelByteCount = 0;
+	const AssetSuite::Result copyNullImageResult = AssetSuite::CopyImagePixels(
+		context,
+		image,
+		AssetSuite::PixelFormat::RGBA8,
+		nullptr,
+		0,
+		&pixelByteCount);
 	const AssetSuite::Result releaseNullImageResult = AssetSuite::ReleaseImage(context, &image);
 	const AssetSuite::Result releaseNullMeshResult = AssetSuite::ReleaseMesh(context, &mesh);
 	const AssetSuite::Result releaseNullBlobResult = AssetSuite::ReleaseBlob(context, &blob);
@@ -200,6 +217,8 @@ int main()
 		decodeNullMeshPathResult == AssetSuite::Result::ErrorUnknown ||
 		getNullImageResult == AssetSuite::Result::ErrorUnknown ||
 		getNullMeshResult == AssetSuite::Result::ErrorUnknown ||
+		copyNullImageResult == AssetSuite::Result::ErrorUnknown ||
+		pixelByteCount != 0 ||
 		releaseNullImageResult == AssetSuite::Result::ErrorUnknown ||
 		releaseNullMeshResult == AssetSuite::Result::ErrorUnknown ||
 		releaseNullBlobResult == AssetSuite::Result::ErrorUnknown ||

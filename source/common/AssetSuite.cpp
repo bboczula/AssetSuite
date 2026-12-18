@@ -12,6 +12,7 @@
 #include "../ppm/PpmEncoder.h"
 #include "../bypass/BypassEncoder.h"
 
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -42,6 +43,21 @@ namespace
 
 		normalizedDesc = *desc;
 		return AssetSuite::Result::Success;
+	}
+
+	// Bytes per pixel for the formats CopyImagePixels can read and write, or
+	// zero for formats it cannot convert.
+	uint64_t PixelFormatByteSize(AssetSuite::PixelFormat format) noexcept
+	{
+		switch (format)
+		{
+		case AssetSuite::PixelFormat::RGB8:
+			return 3;
+		case AssetSuite::PixelFormat::RGBA8:
+			return 4;
+		default:
+			return 0;
+		}
 	}
 
 	AssetSuite::Result MapFileLoadResult(AssetSuite::ErrorCode error)
@@ -380,6 +396,96 @@ AssetSuite::Result AssetSuite::GetMeshDesc(ContextHandle context, MeshHandle mes
 	}
 
 	*outDesc = storedMesh->desc;
+	return Result::Success;
+}
+
+AssetSuite::Result AssetSuite::CopyImagePixels(
+	ContextHandle context,
+	ImageHandle image,
+	PixelFormat format,
+	void* destination,
+	uint64_t destinationSize,
+	uint64_t* outByteCount)
+{
+	if (outByteCount)
+	{
+		*outByteCount = 0;
+	}
+
+	if (!context)
+	{
+		return Result::ErrorInvalidContext;
+	}
+
+	const AssetSuiteImage_t* storedImage = context->Runtime().ImageStorage().Get(image);
+	if (!storedImage)
+	{
+		return Result::ErrorInvalidHandle;
+	}
+
+	const uint64_t destinationPixelSize = PixelFormatByteSize(format);
+	if (destinationPixelSize == 0 || (!destination && destinationSize != 0))
+	{
+		return Result::ErrorInvalidArgument;
+	}
+
+	const uint64_t sourcePixelSize = PixelFormatByteSize(storedImage->desc.format);
+	if (sourcePixelSize == 0)
+	{
+		return Result::ErrorUnsupportedFormat;
+	}
+
+	// Check the decoded bytes against the descriptor before touching them, so a
+	// decoder that produced a short buffer can never cause an out-of-bounds read.
+	const uint64_t pixelCount = static_cast<uint64_t>(storedImage->desc.width) * storedImage->desc.height;
+	const uint64_t sourceByteSize = static_cast<uint64_t>(storedImage->bytes.size());
+	if (sourceByteSize % sourcePixelSize != 0 || sourceByteSize / sourcePixelSize != pixelCount)
+	{
+		return Result::ErrorMalformedData;
+	}
+
+	// pixelCount is bounded by the size of a real allocation, so this cannot overflow.
+	const uint64_t requiredSize = pixelCount * destinationPixelSize;
+	if (destinationSize < requiredSize)
+	{
+		if (outByteCount)
+		{
+			*outByteCount = requiredSize;
+		}
+
+		return Result::ErrorOutputBufferTooSmall;
+	}
+
+	const uint8_t* source = storedImage->bytes.data();
+	uint8_t* target = static_cast<uint8_t*>(destination);
+	if (sourcePixelSize == destinationPixelSize)
+	{
+		if (requiredSize != 0)
+		{
+			std::memcpy(target, source, static_cast<size_t>(requiredSize));
+		}
+	}
+	else
+	{
+		for (uint64_t pixel = 0; pixel < pixelCount; ++pixel)
+		{
+			const uint8_t* sourcePixel = source + pixel * sourcePixelSize;
+			uint8_t* targetPixel = target + pixel * destinationPixelSize;
+			targetPixel[0] = sourcePixel[0];
+			targetPixel[1] = sourcePixel[1];
+			targetPixel[2] = sourcePixel[2];
+			if (destinationPixelSize == 4)
+			{
+				targetPixel[3] = 0xFF;
+			}
+		}
+	}
+
+	if (outByteCount)
+	{
+		*outByteCount = requiredSize;
+	}
+
 	return Result::Success;
 }
 

@@ -191,7 +191,71 @@ int main()
 }
 ```
 
-Asset loading entry points will build on these handle and descriptor types as the 2.0 API is expanded.
+### Decoding an image into your own buffer
+
+`AssetSuite::CopyImagePixels` copies a decoded image into memory the caller
+owns, converting it to `RGB8` or `RGBA8`. Rows are written top row first and
+tightly packed, so an `RGBA8` copy needs `width * height * 4` bytes. Passing a
+null buffer with size zero returns `AssetSuite::Result::ErrorOutputBufferTooSmall`
+and reports the required size, which lets callers size their allocation first.
+
+```cpp
+#include <AssetSuite/AssetSuite.h>
+
+#include <cstdint>
+#include <vector>
+
+AssetSuite::Result LoadRgba8(const char* path, std::vector<uint8_t>& pixels, uint32_t& width, uint32_t& height)
+{
+	AssetSuite::ContextHandle context = nullptr;
+	AssetSuite::Result result = AssetSuite::CreateContext(nullptr, &context);
+	if (result != AssetSuite::Result::Success)
+	{
+		return result;
+	}
+
+	AssetSuite::ImageHandle image = nullptr;
+	result = AssetSuite::DecodeImageFromFile(context, path, &image);
+
+	AssetSuite::ImageDesc desc = {};
+	if (result == AssetSuite::Result::Success)
+	{
+		result = AssetSuite::GetImageDesc(context, image, &desc);
+	}
+
+	uint64_t requiredSize = 0;
+	if (result == AssetSuite::Result::Success)
+	{
+		// Size query: a null buffer reports how many bytes the copy needs.
+		result = AssetSuite::CopyImagePixels(context, image, AssetSuite::PixelFormat::RGBA8, nullptr, 0, &requiredSize);
+		if (result == AssetSuite::Result::ErrorOutputBufferTooSmall)
+		{
+			pixels.resize(static_cast<size_t>(requiredSize));
+			result = AssetSuite::CopyImagePixels(
+				context,
+				image,
+				AssetSuite::PixelFormat::RGBA8,
+				pixels.data(),
+				pixels.size(),
+				nullptr);
+		}
+	}
+
+	width = desc.width;
+	height = desc.height;
+
+	if (image)
+	{
+		AssetSuite::ReleaseImage(context, &image);
+	}
+	AssetSuite::DestroyContext(&context);
+	return result;
+}
+```
+
+The decoded image stays owned by the context until `AssetSuite::ReleaseImage`
+or `AssetSuite::DestroyContext`, so it can be copied more than once, for
+example into an `RGBA8` texture upload buffer and an `RGB8` thumbnail.
 
 ## Integration
 

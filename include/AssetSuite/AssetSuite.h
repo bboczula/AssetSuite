@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+
 #include "AssetSuiteDescriptors.h"
 #include "AssetSuiteHandles.h"
 #include "AssetSuiteTypes.h"
@@ -93,6 +95,36 @@ namespace AssetSuite
 	// Writes the descriptor for a runtime-owned mesh handle. Validation and
 	// result mapping follow GetImageDesc.
 	ASSET_SUITE_API Result GetMeshDesc(ContextHandle context, MeshHandle mesh, MeshDesc* outDesc);
+
+	// Copies the decoded pixels of a runtime-owned image into a caller-owned
+	// buffer, converting them to format. Pixels are written top row first,
+	// left to right, tightly packed with no row padding, so the required size
+	// is width * height * 3 for PixelFormat::RGB8 and width * height * 4 for
+	// PixelFormat::RGBA8. Converting RGB8 to RGBA8 writes an alpha of 255;
+	// converting RGBA8 to RGB8 drops alpha. The image remains owned by the
+	// context and is not modified.
+	//
+	// outByteCount is optional. When it is not null it receives the number of
+	// bytes written on success, the required size on
+	// Result::ErrorOutputBufferTooSmall, and zero on any other failure. Passing
+	// a null destination with destinationSize zero is a valid size query: it
+	// returns Result::ErrorOutputBufferTooSmall with the required size.
+	//
+	// Passing a null context returns Result::ErrorInvalidContext. Passing a
+	// null, stale, or foreign-context image handle returns
+	// Result::ErrorInvalidHandle. Requesting a format other than RGB8 or RGBA8,
+	// or passing a null destination with a non-zero destinationSize, returns
+	// Result::ErrorInvalidArgument. Images whose decoded format cannot be
+	// converted return Result::ErrorUnsupportedFormat. A destinationSize below
+	// the required size returns Result::ErrorOutputBufferTooSmall and writes
+	// nothing to destination.
+	ASSET_SUITE_API Result CopyImagePixels(
+		ContextHandle context,
+		ImageHandle image,
+		PixelFormat format,
+		void* destination,
+		uint64_t destinationSize,
+		uint64_t* outByteCount);
 
 	// Releases a runtime-owned image handle and sets the caller's handle to
 	// nullptr on success. Passing a null context returns
