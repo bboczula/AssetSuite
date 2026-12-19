@@ -24,7 +24,6 @@ namespace AssetSuite
 	class BmpDecoder;
 	class PngDecoder;
 	class PpmEncoder;
-	class BypassEncoder;
 
 	struct AssetSuiteImage_t
 	{
@@ -190,7 +189,6 @@ namespace AssetSuite::Internal
 			std::unique_ptr<BmpDecoder> bmpDecoder;
 			std::unique_ptr<PngDecoder> pngDecoder;
 			std::unique_ptr<PpmEncoder> ppmEncoder;
-			std::unique_ptr<BypassEncoder> bypassEncoder;
 
 			void RegisterWith(CodecRegistry& registry);
 		};

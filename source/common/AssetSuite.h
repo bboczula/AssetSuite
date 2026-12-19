@@ -21,7 +21,6 @@ namespace AssetSuite
 	class BmpDecoder;
 	class PngDecoder;
 	class PpmEncoder;
-	class BypassEncoder;
 	namespace Internal
 	{
 		struct RuntimeState;

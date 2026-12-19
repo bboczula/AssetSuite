@@ -2,7 +2,7 @@
 
 ## Runtime Ownership
 
-`AssetSuite::ContextHandle` points to the private `AssetSuiteContext_t` bridge in `source/common`. That bridge owns one `Internal::RuntimeContext`, and the runtime context owns the per-context runtime state used by the current SDK adapter layer.
+`AssetSuite::ContextHandle` points to the private `AssetSuiteContext_t` bridge in `source/common`. That bridge owns one `Internal::RuntimeContext`, and the runtime context owns the per-context runtime state behind the public API.
 
 The runtime currently owns:
 
@@ -13,13 +13,10 @@ The runtime currently owns:
 - file loading support
 - private blob handle storage, raw bytes, and copied source metadata
 - private decoded image and mesh handle storage
-- source file metadata
-- raw, decoded, and formatted buffers
-- transient image and mesh metadata
 - codec registry access
 - codec, encoder, and Wavefront loader instances
 
-Legacy `Manager` remains as a compatibility facade for existing tests and demo code. It is bound to `RuntimeState` instead of owning runtime buffers and codec objects directly.
+The PPM encoder is registered for `AssetFormat::PPM` but no public function reaches it yet; it is kept for a future image-writing API.
 
 ## Codec Ownership
 
@@ -53,7 +50,7 @@ helpers.
 The runtime probes source bytes first and falls back to source extension only
 when byte signatures or content markers are inconclusive. Unsupported inputs
 return `Result::ErrorUnsupportedFormat`. Recognized inputs that are too small or
-rejected by the selected legacy `bool` decoder return
+rejected by the selected codec (codecs report success as a `bool`) return
 `Result::ErrorMalformedData`.
 
 Decoded image and mesh handles are runtime-owned child objects. File decode
@@ -63,7 +60,7 @@ persistent public `BlobHandle`.
 
 ## File Loading
 
-`RuntimeState::FileLoader` is the shared file-read service for public blob loading and the legacy `Manager` image/mesh file entry points. Missing paths return `ErrorCode::NonExistingFile`, while existing paths that cannot be opened, sized, or fully read return `ErrorCode::IoFailure`.
+`RuntimeState::FileLoader` is the shared file-read service for `LoadFile` and the decode-from-file entry points. Missing paths return `ErrorCode::NonExistingFile`, while existing paths that cannot be opened, sized, or fully read return `ErrorCode::IoFailure`.
 
 The public SDK adapter maps `NonExistingFile` to `Result::ErrorFileNotFound` and `IoFailure` to `Result::ErrorIoFailure`. Text-mode loads append a null terminator after successful reads; binary loads preserve the exact file bytes.
 

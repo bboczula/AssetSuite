@@ -28,12 +28,9 @@ namespace AssetSuite
 		bool ExportGeometry(MeshGeometry& geometry) const override;
 		void GenerateNormals();
 		void GenerateTangents();
-		void DumpToFile(std::string filename);
 		void ProcessLine(char* lineBuffer);
 		Face GetFace(unsigned int index);
 		MiniMath::Point3D GetVertex(unsigned int index);
-		MiniMath::Vector3D GetNormal(unsigned int index);
-		MiniMath::Vector3D GetTangent(unsigned int index);
 		MiniMath::Point2D GetTextureCoord(unsigned int index);
 		unsigned int GenNumOfFaces();
 		unsigned int GetGroupOffset(const std::string& key);

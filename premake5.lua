@@ -45,7 +45,6 @@ workspace "AssetSuite"
 		project "bmp"
 		project "png"
 		project "ppm"
-		project "bypass"
 		project "wavefront"
 		project "bitstream"
 	group "Demo"
@@ -57,7 +56,7 @@ project "AssetSuite"
 	cppdialect "C++20"
     targetdir "bin/%{cfg.buildcfg}/bin"
 	defines { "ASSETSUITE_EXPORTS" }
-	links { "zlib", "bmp", "png", "ppm", "bypass", "wavefront", "bitstream" }
+	links { "zlib", "bmp", "png", "ppm", "wavefront", "bitstream" }
 	includedirs { "include" }
 	vpaths { ["Images"] = "bmp" }
 	-- Copy some files over to have a full DLL release
@@ -70,7 +69,7 @@ project "AssetSuite"
 	}
     files {
 		"include/AssetSuite/**.h",
-		"source/common/**.h", "source/common/**.cpp",
+		"source/common/**.h", "source/common/**.cpp", "source/common/**.rc",
 		"source/runtime/**.h", "source/runtime/**.cpp"
 	}
 	SetDebugFilters()
@@ -114,15 +113,6 @@ project "ppm"
 	cppdialect "C++17"
 	targetdir "bin/%{cfg.buildcfg}/bin"
 	files { "source/ppm/**.h", "source/ppm/**.cpp" }
-	SetDebugFilters()
-	SetReleaseFilters()
-		
-project "bypass"
-	kind "StaticLib"
-	language "C++"
-	cppdialect "C++17"
-	targetdir "bin/%{cfg.buildcfg}/bin"
-	files { "source/bypass/**.h", "source/bypass/**.cpp" }
 	SetDebugFilters()
 	SetReleaseFilters()
 		
@@ -174,7 +164,7 @@ project "UnitTest"
 		"source/common/AssetSuiteContext.cpp",
 		"source/runtime/**.cpp"
 	}
-	links { "AssetSuite", "zlib", "bmp", "png", "ppm", "bypass", "wavefront", "bitstream" }
+	links { "AssetSuite", "zlib", "bmp", "png", "ppm", "wavefront", "bitstream" }
 	includedirs { "include" }
 	SetDebugFilters()
 	SetReleaseFilters()

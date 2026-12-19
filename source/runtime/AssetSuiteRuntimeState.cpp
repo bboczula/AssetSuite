@@ -4,7 +4,6 @@
 #include "../bmp/BmpDecoder.h"
 #include "../png/PngDecoder.h"
 #include "../ppm/PpmEncoder.h"
-#include "../bypass/BypassEncoder.h"
 
 #include <fstream>
 #include <limits>
@@ -273,7 +272,6 @@ AssetSuite::Internal::RuntimeState::CodecStorage::CodecStorage()
 	, bmpDecoder(std::make_unique<BmpDecoder>())
 	, pngDecoder(std::make_unique<PngDecoder>())
 	, ppmEncoder(std::make_unique<PpmEncoder>())
-	, bypassEncoder(std::make_unique<BypassEncoder>())
 {
 }
 

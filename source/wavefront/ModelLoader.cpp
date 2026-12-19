@@ -188,7 +188,7 @@ std::vector<AssetSuite::MeshSubmeshRange> AssetSuite::ModelLoader::BuildSubmeshR
 		}
 
 		// Lines are split on spaces only, so a CRLF file leaves "\r" on the
-		// name. The legacy group lookup keeps that behavior; submesh names
+		// name. HasGroup and GetGroupOffset keep that behavior; submesh names
 		// drop trailing whitespace so "Earth_Mesh" finds "Earth_Mesh\r".
 		std::string name = groups[i].first;
 		const size_t last = name.find_last_not_of(" \t\r\n");
@@ -374,28 +374,6 @@ void AssetSuite::ModelLoader::GenerateTangents()
 	}
 }
 
-void AssetSuite::ModelLoader::DumpToFile(std::string filename)
-{
-	std::ofstream file(filename);
-	
-	for (int i = 0; i < vertexHandler->vertices.size(); i++)
-	{
-		file << "v " << vertexHandler->vertices[i] << std::endl;
-	}
-
-	for (int i = 0; i < normalHandler->normals.size(); i++)
-	{
-		file << "vn " << normalHandler->normals[i] << std::endl;
-	}
-
-	for (int i = 0; i < faceHandler->faces.size(); i++)
-	{
-		file << "f " << faceHandler->faces[i] << std::endl;
-	}
-
-	file.close();
-}
-
 void AssetSuite::ModelLoader::ProcessLine(char* lineBuffer)
 {
 	char* first;
@@ -437,16 +415,6 @@ Face AssetSuite::ModelLoader::GetFace(unsigned int index)
 MiniMath::Point3D AssetSuite::ModelLoader::GetVertex(unsigned int index)
 {
 	return vertexHandler->vertices[index];
-}
-
-MiniMath::Vector3D AssetSuite::ModelLoader::GetNormal(unsigned int index)
-{
-	return normalHandler->normals[index];
-}
-
-MiniMath::Vector3D AssetSuite::ModelLoader::GetTangent(unsigned int index)
-{
-	return normalHandler->tangents[index];
 }
 
 MiniMath::Point2D AssetSuite::ModelLoader::GetTextureCoord(unsigned int index)
