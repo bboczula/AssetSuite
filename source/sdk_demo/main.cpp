@@ -13,6 +13,8 @@
 
 #include <cstdint>
 #include <cstdio>
+#include <filesystem>
+#include <string>
 #include <vector>
 
 namespace
@@ -21,6 +23,26 @@ namespace
 	const char* DEFAULT_MESH = "test_mesh.obj";
 	const char* DEFAULT_SUBMESH = "TriangleOne_Mesh";
 	const char* OUTPUT_IMAGE = "output.ppm";
+
+	// The sample assets sit next to the executable. Look in the working
+	// directory first, then next to the executable, so the demo works both
+	// from its own folder and when a debugger starts it somewhere else.
+	std::string DefaultAssetPath(const char* executablePath, const char* fileName)
+	{
+		std::error_code error;
+		if (std::filesystem::exists(fileName, error) || !executablePath)
+		{
+			return fileName;
+		}
+
+		const std::filesystem::path besideExecutable =
+			std::filesystem::path(executablePath).parent_path() / fileName;
+		if (std::filesystem::exists(besideExecutable, error))
+		{
+			return besideExecutable.string();
+		}
+		return fileName;
+	}
 
 	const char* LogLevelName(AssetSuite::LogLevel level)
 	{
@@ -192,8 +214,9 @@ namespace
 
 int main(int argc, char** argv)
 {
-	const char* imagePath = argc > 1 ? argv[1] : DEFAULT_IMAGE;
-	const char* meshPath = argc > 2 ? argv[2] : DEFAULT_MESH;
+	const char* executablePath = argc > 0 ? argv[0] : nullptr;
+	const std::string imagePath = argc > 1 ? argv[1] : DefaultAssetPath(executablePath, DEFAULT_IMAGE);
+	const std::string meshPath = argc > 2 ? argv[2] : DefaultAssetPath(executablePath, DEFAULT_MESH);
 	const char* submeshName = argc > 3 ? argv[3] : DEFAULT_SUBMESH;
 
 	AssetSuite::Version version = {};
@@ -211,8 +234,8 @@ int main(int argc, char** argv)
 
 	Check(AssetSuite::SetLoggingCallback(context, &OnLog, AssetSuite::LogLevel::Warning, nullptr), "SetLoggingCallback");
 
-	const bool imageOk = RunImageDemo(context, imagePath);
-	const bool meshOk = RunMeshDemo(context, meshPath, submeshName);
+	const bool imageOk = RunImageDemo(context, imagePath.c_str());
+	const bool meshOk = RunMeshDemo(context, meshPath.c_str(), submeshName);
 
 	Check(AssetSuite::DestroyContext(&context), "DestroyContext");
 

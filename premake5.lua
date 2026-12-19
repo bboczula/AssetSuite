@@ -138,6 +138,8 @@ project "DemoApplication"
 	language "C++"
 	cppdialect "C++17"
 	targetdir "bin/%{cfg.buildcfg}/demo"
+	-- Start it in its own folder from Visual Studio, where the sample assets are.
+	debugdir "bin/%{cfg.buildcfg}/demo"
 	-- Built against the installed SDK headers, like an external consumer.
 	files { "source/sdk_demo/**.h", "source/sdk_demo/**.cpp" }
 	links { "AssetSuite" }
