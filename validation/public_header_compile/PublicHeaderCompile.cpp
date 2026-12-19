@@ -35,6 +35,7 @@
 #include <AssetSuite/AssetSuiteDescriptors.h>
 #include <AssetSuite/AssetSuiteHandles.h>
 #include <AssetSuite/AssetSuiteTypes.h>
+#include <AssetSuite/AssetSuiteVersion.h>
 
 #if defined(_WINDOWS_) || defined(_INC_WINDOWS) || defined(WINAPI)
 #error Public AssetSuite SDK headers must not include Windows.h.
@@ -66,6 +67,7 @@
 #undef Diagnostics
 #undef FileLoader
 
+static_assert(ASSETSUITE_VERSION == ASSETSUITE_MAKE_VERSION(ASSETSUITE_VERSION_MAJOR, ASSETSUITE_VERSION_MINOR, ASSETSUITE_VERSION_PATCH));
 static_assert(std::is_same_v<std::underlying_type_t<AssetSuite::Result>, int32_t>);
 static_assert(std::is_same_v<std::underlying_type_t<AssetSuite::PixelFormat>, uint32_t>);
 static_assert(std::is_same_v<std::underlying_type_t<AssetSuite::AssetFormat>, uint32_t>);

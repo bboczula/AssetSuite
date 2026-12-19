@@ -12,9 +12,10 @@ External consumers should include the 2.0 public header from the installed inclu
 #include <AssetSuite/AssetSuite.h>
 ```
 
-The public headers are provided under `include/AssetSuite` and are installed under `inc/AssetSuite`. They define:
+The public headers are provided under `include/AssetSuite`; a build copies them to `bin/<Config>/inc/AssetSuite` and the SDK package has them in `include/AssetSuite`. They define:
 
 - `AssetSuite::Result` and `AssetSuite::Version`
+- `ASSETSUITE_VERSION_MAJOR`, `ASSETSUITE_VERSION_MINOR`, `ASSETSUITE_VERSION_PATCH`, `ASSETSUITE_VERSION_STRING` and `ASSETSUITE_VERSION` in `AssetSuiteVersion.h`
 - `AssetSuite::GetVersion` and `AssetSuite::GetResultString`
 - `AssetSuite::LogLevel`, `AssetSuite::LoggingCallback`, and `AssetSuite::SetLoggingCallback`
 - file and blob decode entry points for image and mesh assets
@@ -301,7 +302,9 @@ The defaults are `girl_with_pearl_earring.bmp`, `test_mesh.obj` and
 
 ## Building and testing
 
-The Visual Studio 2022 solution is generated with Premake:
+The Visual Studio 2022 solution is generated with Premake.
+`scripts/build_and_test.ps1` runs every step below for Debug and Release
+(pass `-Premake <path>` if `premake5` is not on `PATH`):
 
 ```
 premake5 vs2022
@@ -322,33 +325,45 @@ Each configuration produces an SDK layout under `bin/<Config>`:
 To consume AssetSuite, add `bin/<Config>/inc` to the include path, link the
 import library and ship the DLL next to your executable.
 
-The installed public header surface is validated by `PublicHeaderCompile`, which compiles an external-consumer translation unit and checks that installed headers do not expose platform-specific, legacy, STL-owning, or private runtime implementation types. The validation flow also verifies that installed headers remain under `AssetSuite/*.h`.
-
-## Migrating from the 1.x Manager API
-
-AssetSuite 2.0 replaces the `AssetSuite::Manager` class with the context API
-above. `Manager` is no longer exported from the DLL.
-
-| 1.x `Manager` | 2.0 |
-| --- | --- |
-| `Manager manager;` | `CreateContext(nullptr, &context)` ... `DestroyContext(&context)` |
-| `ImageLoadAndDecode(path)` | `DecodeImageFromFile(context, path, &image)` |
-| `ImageLoad` + `ImageDecode` | `LoadFile` + `DecodeImage` |
-| `ImageGet(OutputFormat::RGB8, pixels, desc)` | `GetImageDesc` + `CopyImagePixels(..., PixelFormat::RGB8, ...)` |
-| `MeshLoadAndDecode(path, MeshDecoders::WAVEFRONT)` | `DecodeMeshFromFile(context, path, &mesh)` |
-| `MeshGet("Name\r", MeshOutputFormat::POSITION, floats, desc)` | `FindMeshSubmesh(context, mesh, "Name", &index)` + `CopyMeshVertices(..., MeshAttributeFlags::Position, ...)` |
-| `ErrorCode` | `Result`, with `GetResultString` |
-| `StoreImageToFile` | no 2.0 equivalent; the demo shows how to write a PPM yourself |
-
-Two differences matter when porting mesh code. Group names are matched without
-the trailing `\r` that `MeshGet` needed. And positions, normals and tangents
-are copied as three floats per vertex, where `MeshGet` wrote four (`w` was `1`
-for positions and `0` for normals and tangents); add the fourth component
-yourself if your vertex layout expects it.
+The installed public header surface is validated by `PublicHeaderCompile`, which compiles an external-consumer translation unit and checks that installed headers do not expose platform-specific, STL-owning, or private runtime implementation types. The validation flow also verifies that installed headers remain under `AssetSuite/*.h`.
 
 ## Installation
 
-AssetSuite can be built from source using Premake or consumed from release artifacts when available.
+Each [GitHub release](https://github.com/bboczula/AssetSuite/releases) has a
+prebuilt SDK, `AssetSuite-<version>-win64.zip`, for Windows x64 and Visual
+Studio 2022:
+
+```
+AssetSuite-<version>-win64/
+  include/AssetSuite/       public headers
+  bin/                      assetsuite_r.dll, assetsuite_d.dll and their .pdb files
+  lib/                      assetsuite_r.lib, assetsuite_d.lib import libraries
+  lib/cmake/AssetSuite/     find_package(AssetSuite) support
+  examples/sdk_demo/        the demo with a CMake project and sample assets
+  docs/AssetSuite.md        this guide
+  README.md                 how to use the package from Visual Studio or CMake
+  CHANGELOG.md, LICENSE
+```
+
+With CMake, configure with `-DCMAKE_PREFIX_PATH=<sdk>` and then:
+
+```cmake
+find_package(AssetSuite 2.0 REQUIRED CONFIG)
+target_link_libraries(MyApp PRIVATE AssetSuite::AssetSuite)
+```
+
+Without CMake, add `include` to the include path, link `assetsuite_r.lib`
+(or `assetsuite_d.lib` in Debug) from `lib`, and ship the matching DLL from
+`bin` next to your executable. `docs/SDK.md` is the package README with the
+details.
+
+To build the same package from source, run `scripts/build_and_test.ps1` and
+then `scripts/package_sdk.ps1`; the zip lands in `dist/`. Pushing a `v*` tag
+makes CI build the package and attach it to a GitHub release, with the notes
+taken from `CHANGELOG.md`.
+
+Coming from AssetSuite 1.x? `CHANGELOG.md` maps each `Manager` call to its 2.0
+replacement.
 
 ## License
 

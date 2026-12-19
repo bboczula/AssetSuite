@@ -16,7 +16,8 @@
 
 namespace
 {
-	constexpr AssetSuite::Version ASSET_SUITE_VERSION = { 2, 0, 0, 0 };
+	constexpr AssetSuite::Version ASSET_SUITE_VERSION = {
+		ASSETSUITE_VERSION_MAJOR, ASSETSUITE_VERSION_MINOR, ASSETSUITE_VERSION_PATCH, 0 };
 	constexpr AssetSuite::ContextDesc DEFAULT_CONTEXT_DESC = { sizeof(AssetSuite::ContextDesc), 0 };
 
 	AssetSuite::Result NormalizeContextDesc(const AssetSuite::ContextDesc* desc, AssetSuite::ContextDesc& normalizedDesc)

@@ -1,0 +1,44 @@
+// Version resource for the AssetSuite DLL. The numbers come from the public
+// version header so the DLL's file properties always match the SDK headers.
+
+#include <winres.h>
+#include "../../include/AssetSuite/AssetSuiteVersion.h"
+
+#define ASSETSUITE_RC_VERSION ASSETSUITE_VERSION_MAJOR,ASSETSUITE_VERSION_MINOR,ASSETSUITE_VERSION_PATCH,0
+
+#if defined(_DEBUG) || defined(DEBUG)
+#define ASSETSUITE_RC_FILENAME "assetsuite_d.dll"
+#define ASSETSUITE_RC_FLAGS VS_FF_DEBUG
+#else
+#define ASSETSUITE_RC_FILENAME "assetsuite_r.dll"
+#define ASSETSUITE_RC_FLAGS 0x0L
+#endif
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION ASSETSUITE_RC_VERSION
+ PRODUCTVERSION ASSETSUITE_RC_VERSION
+ FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
+ FILEFLAGS ASSETSUITE_RC_FLAGS
+ FILEOS VOS_NT_WINDOWS32
+ FILETYPE VFT_DLL
+ FILESUBTYPE VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904b0"
+        BEGIN
+            VALUE "CompanyName", "bboczula"
+            VALUE "FileDescription", "AssetSuite image and mesh decoding library"
+            VALUE "FileVersion", ASSETSUITE_VERSION_STRING
+            VALUE "InternalName", "AssetSuite"
+            VALUE "LegalCopyright", "Copyright (c) 2023 bboczula. MIT License."
+            VALUE "OriginalFilename", ASSETSUITE_RC_FILENAME
+            VALUE "ProductName", "AssetSuite"
+            VALUE "ProductVersion", ASSETSUITE_VERSION_STRING
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

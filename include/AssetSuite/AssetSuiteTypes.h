@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include "AssetSuiteExport.h"
+#include "AssetSuiteVersion.h"
 
 namespace AssetSuite
 {

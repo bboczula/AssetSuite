@@ -188,6 +188,18 @@ namespace GeneralUnitTests
 			Assert::AreEqual(static_cast<uint16_t>(0), version.reserved);
 		}
 
+		TEST_METHOD(GetVersionMatchesHeaderVersionMacros)
+		{
+			AssetSuite::Version version = {};
+
+			Assert::AreEqual(true, AssetSuite::Result::Success == AssetSuite::GetVersion(&version));
+			Assert::AreEqual(static_cast<uint16_t>(ASSETSUITE_VERSION_MAJOR), version.major);
+			Assert::AreEqual(static_cast<uint16_t>(ASSETSUITE_VERSION_MINOR), version.minor);
+			Assert::AreEqual(static_cast<uint16_t>(ASSETSUITE_VERSION_PATCH), version.patch);
+			Assert::AreEqual(std::string("2.0.0"), std::string(ASSETSUITE_VERSION_STRING));
+			Assert::AreEqual(20000, ASSETSUITE_VERSION);
+		}
+
 		TEST_METHOD(GetVersionReturnsInvalidArgumentForNullOutput)
 		{
 			auto result = AssetSuite::GetVersion(nullptr);
@@ -1233,8 +1245,7 @@ namespace GeneralUnitTests
 		}
 	};
 
-	// These tests cover the file, image and mesh behavior that the 1.x Manager
-	// tests used to check, through the 2.0 public API.
+	// File, image and mesh behavior through the public API.
 	struct TestContext
 	{
 		AssetSuite::ContextHandle context = nullptr;

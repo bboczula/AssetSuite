@@ -22,7 +22,8 @@ $expectedHeaders = @(
 	"AssetSuite/AssetSuiteDescriptors.h",
 	"AssetSuite/AssetSuiteExport.h",
 	"AssetSuite/AssetSuiteHandles.h",
-	"AssetSuite/AssetSuiteTypes.h"
+	"AssetSuite/AssetSuiteTypes.h",
+	"AssetSuite/AssetSuiteVersion.h"
 )
 $seenHeaders = New-Object "System.Collections.Generic.HashSet[string]"
 
