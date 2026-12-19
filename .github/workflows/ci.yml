@@ -123,10 +123,17 @@ jobs:
           $notes = if ($changelog -match $pattern) { $Matches[1].Trim() } else { "AssetSuite $version" }
           $notes | Out-File -Encoding utf8 release-notes.md
 
-          gh release view $tag *> $null
+          # A failing gh call must not end the step before we can react to it.
+          $PSNativeCommandUseErrorActionPreference = $false
+          $ErrorActionPreference = "Continue"
+          gh --version
+
+          $existing = gh api "repos/${{ github.repository }}/releases/tags/$tag" --jq .id 2>&1
           if ($LASTEXITCODE -eq 0) {
-            gh release upload $tag $zip.FullName --clobber
+            Write-Host "Release $tag exists ($existing); uploading $($zip.Name)."
+            gh release upload $tag $zip.FullName --clobber --repo "${{ github.repository }}"
           } else {
-            gh release create $tag $zip.FullName --title "AssetSuite $version" --notes-file release-notes.md
+            Write-Host "Creating release $tag."
+            gh release create $tag $zip.FullName --verify-tag --title "AssetSuite $version" --notes-file release-notes.md --repo "${{ github.repository }}"
           }
-          if ($LASTEXITCODE -ne 0) { throw "Publishing the release failed." }
+          if ($LASTEXITCODE -ne 0) { throw "Publishing the release failed (gh exit code $LASTEXITCODE)." }
