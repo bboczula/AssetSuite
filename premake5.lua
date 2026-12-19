@@ -49,6 +49,7 @@ workspace "AssetSuite"
 		project "wavefront"
 		project "bitstream"
 	group "Demo"
+		project "DemoApplication"
 		project "LegacyDemoApplication"
 
 project "AssetSuite"
@@ -143,6 +144,26 @@ project "bitstream"
 	SetDebugFilters()
 	SetReleaseFilters()
 	
+project "DemoApplication"
+	kind "ConsoleApp"
+	language "C++"
+	cppdialect "C++17"
+	targetdir "bin/%{cfg.buildcfg}/demo"
+	-- Built against the installed SDK headers, like an external consumer.
+	files { "source/sdk_demo/**.h", "source/sdk_demo/**.cpp" }
+	links { "AssetSuite" }
+	includedirs { "bin/%{cfg.buildcfg}/inc" }
+	dependson { "AssetSuite" }
+	SetDebugFilters()
+	SetReleaseFilters()
+	filter "configurations:Debug"
+		postbuildcommands { "{COPY} %{cfg.targetdir}/../bin/assetsuite_d.dll %{cfg.targetdir}" }
+	filter "configurations:Release"
+		postbuildcommands { "{COPY} %{cfg.targetdir}/../bin/assetsuite_r.dll %{cfg.targetdir}" }
+	filter {}
+		postbuildcommands { "{COPY} %{cfg.targetdir}/../../../test_images/girl_with_pearl_earring.bmp %{cfg.targetdir}" }
+		postbuildcommands { "{COPY} %{cfg.targetdir}/../../../test_images/test_mesh.obj %{cfg.targetdir}" }
+
 project "LegacyDemoApplication"
 	kind "ConsoleApp"
 	language "C++"

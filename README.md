@@ -85,111 +85,54 @@ and must be released with `AssetSuite::ReleaseImage` or
 
 ## Usage
 
-The current 2.0 public SDK headers expose the stable type, version, and context
-lifecycle contract used by external consumers:
+Every call goes through a context. Create one, decode assets into handles the
+context owns, copy what you need into your own memory, then release the handles
+and destroy the context. Every function returns an `AssetSuite::Result`, and
+`AssetSuite::GetResultString` turns it into readable text.
 
 ```cpp
 #include <AssetSuite/AssetSuite.h>
 
-#include <cstdint>
-
-struct AppLogger
-{
-	int messagesSeen;
-};
+#include <cstdio>
 
 void OnAssetSuiteLog(AssetSuite::LogLevel level, const char* message, void* userData)
 {
-	AppLogger* logger = static_cast<AppLogger*>(userData);
-	++logger->messagesSeen;
-
 	(void)level;
-	(void)message;
+	(void)userData;
+	std::printf("AssetSuite: %s\n", message);
 }
 
 int main()
 {
-	AssetSuite::Version version = {};
-	AssetSuite::Result result = AssetSuite::GetVersion(&version);
-
-	if (result != AssetSuite::Result::Success)
-	{
-		const char* message = AssetSuite::GetResultString(result);
-		return message != nullptr ? 1 : 2;
-	}
-
 	AssetSuite::ContextHandle context = nullptr;
-	AssetSuite::BlobHandle blob = nullptr;
+	AssetSuite::Result result = AssetSuite::CreateContext(nullptr, &context);
+	if (result != AssetSuite::Result::Success)
+	{
+		std::printf("CreateContext failed: %s\n", AssetSuite::GetResultString(result));
+		return 1;
+	}
+
+	// Optional: route warnings and errors to your own log.
+	AssetSuite::SetLoggingCallback(context, &OnAssetSuiteLog, AssetSuite::LogLevel::Warning, nullptr);
+
 	AssetSuite::ImageHandle image = nullptr;
-	AssetSuite::MeshHandle mesh = nullptr;
-
-	AssetSuite::ContextDesc contextDesc = { sizeof(AssetSuite::ContextDesc), 0 };
-	result = AssetSuite::CreateContext(&contextDesc, &context);
-	if (result != AssetSuite::Result::Success)
+	result = AssetSuite::DecodeImageFromFile(context, "texture.png", &image);
+	if (result == AssetSuite::Result::Success)
 	{
-		const char* message = AssetSuite::GetResultString(result);
-		return message != nullptr ? 3 : 4;
+		AssetSuite::ImageDesc desc = {};
+		AssetSuite::GetImageDesc(context, image, &desc);
+		std::printf("%u x %u\n", desc.width, desc.height);
+		AssetSuite::ReleaseImage(context, &image);
 	}
 
-	AppLogger logger = {};
-	result = AssetSuite::SetLoggingCallback(
-		context,
-		&OnAssetSuiteLog,
-		AssetSuite::LogLevel::Warning,
-		&logger);
-	if (result != AssetSuite::Result::Success)
-	{
-		const char* message = AssetSuite::GetResultString(result);
-		return message != nullptr ? 5 : 6;
-	}
-
-	result = AssetSuite::SetLoggingCallback(
-		context,
-		nullptr,
-		AssetSuite::LogLevel::Trace,
-		nullptr);
-	if (result != AssetSuite::Result::Success)
-	{
-		const char* message = AssetSuite::GetResultString(result);
-		return message != nullptr ? 7 : 8;
-	}
-
-	result = AssetSuite::DestroyContext(&context);
-	if (result != AssetSuite::Result::Success)
-	{
-		const char* message = AssetSuite::GetResultString(result);
-		return message != nullptr ? 9 : 10;
-	}
-
-	AssetSuite::BlobDesc blobDesc = {
-		sizeof(AssetSuite::BlobDesc),
-		0,
-		AssetSuite::AssetFormat::Unknown,
-		0
-	};
-	AssetSuite::ImageDesc imageDesc = {
-		sizeof(AssetSuite::ImageDesc),
-		0,
-		0,
-		AssetSuite::PixelFormat::Unknown,
-		0,
-		0
-	};
-	AssetSuite::MeshDesc meshDesc = {
-		sizeof(AssetSuite::MeshDesc),
-		0,
-		0,
-		0,
-		static_cast<uint32_t>(AssetSuite::MeshAttributeFlags::None)
-	};
-
-	return context || blob || image || mesh ||
-		contextDesc.structSize == 0 ||
-		blobDesc.structSize == 0 ||
-		imageDesc.structSize == 0 ||
-		meshDesc.structSize == 0;
+	AssetSuite::DestroyContext(&context);
+	return result == AssetSuite::Result::Success ? 0 : 1;
 }
 ```
+
+Files can also be loaded once with `AssetSuite::LoadFile` and decoded from the
+returned `AssetSuite::BlobHandle` with `AssetSuite::DecodeImage` or
+`AssetSuite::DecodeMesh`; release the blob with `AssetSuite::ReleaseBlob`.
 
 ### Decoding an image into your own buffer
 
@@ -336,11 +279,68 @@ Requesting an attribute the mesh does not have, such as `TexCoord` for an OBJ
 file without `vt` lines, returns `AssetSuite::Result::ErrorUnsupportedFormat`;
 `MeshDesc::attributeFlags` says up front which attributes are available.
 
-## Integration
+## Demo
 
-Build the project with Premake-generated Visual Studio projects. The package output contains Debug and Release binaries plus the public SDK headers under `bin/<Config>/inc/AssetSuite`.
+`DemoApplication` (in `source/sdk_demo`) is a small console program that uses
+only the installed public header. It decodes an image, copies its pixels with
+`CopyImagePixels` and writes them to `output.ppm`, then decodes an OBJ mesh,
+finds a submesh with `FindMeshSubmesh` and prints the vertices it copies with
+`CopyMeshVertices`. After a build it is in `bin/<Config>/demo` with its sample
+assets:
+
+```
+DemoApplication [image] [mesh] [submesh]
+```
+
+The defaults are `girl_with_pearl_earring.bmp`, `test_mesh.obj` and
+`TriangleOne_Mesh`.
+
+## Building and testing
+
+The Visual Studio 2022 solution is generated with Premake:
+
+```
+premake5 vs2022
+msbuild build/AssetSuite.sln /m /p:Configuration=Debug /p:Platform=x64
+msbuild build/AssetSuite.sln /m /p:Configuration=Release /p:Platform=x64
+vstest.console bin/Debug/tests/UnitTest.dll
+vstest.console bin/Release/tests/UnitTest.dll
+```
+
+Each configuration produces an SDK layout under `bin/<Config>`:
+
+| Path | Contents |
+| --- | --- |
+| `bin/<Config>/bin` | `assetsuite_d.dll` (Debug) or `assetsuite_r.dll` (Release) |
+| `bin/<Config>/lib` | the matching import library, `assetsuite_d.lib` or `assetsuite_r.lib` |
+| `bin/<Config>/inc/AssetSuite` | the public headers |
+
+To consume AssetSuite, add `bin/<Config>/inc` to the include path, link the
+import library and ship the DLL next to your executable.
 
 The installed public header surface is validated by `PublicHeaderCompile`, which compiles an external-consumer translation unit and checks that installed headers do not expose platform-specific, legacy, STL-owning, or private runtime implementation types. The validation flow also verifies that installed headers remain under `AssetSuite/*.h`.
+
+## Migrating from the 1.x Manager API
+
+AssetSuite 2.0 replaces the `AssetSuite::Manager` class with the context API
+above. `Manager` is no longer exported from the DLL.
+
+| 1.x `Manager` | 2.0 |
+| --- | --- |
+| `Manager manager;` | `CreateContext(nullptr, &context)` ... `DestroyContext(&context)` |
+| `ImageLoadAndDecode(path)` | `DecodeImageFromFile(context, path, &image)` |
+| `ImageLoad` + `ImageDecode` | `LoadFile` + `DecodeImage` |
+| `ImageGet(OutputFormat::RGB8, pixels, desc)` | `GetImageDesc` + `CopyImagePixels(..., PixelFormat::RGB8, ...)` |
+| `MeshLoadAndDecode(path, MeshDecoders::WAVEFRONT)` | `DecodeMeshFromFile(context, path, &mesh)` |
+| `MeshGet("Name\r", MeshOutputFormat::POSITION, floats, desc)` | `FindMeshSubmesh(context, mesh, "Name", &index)` + `CopyMeshVertices(..., MeshAttributeFlags::Position, ...)` |
+| `ErrorCode` | `Result`, with `GetResultString` |
+| `StoreImageToFile` | no 2.0 equivalent; the demo shows how to write a PPM yourself |
+
+Two differences matter when porting mesh code. Group names are matched without
+the trailing `\r` that `MeshGet` needed. And positions, normals and tangents
+are copied as three floats per vertex, where `MeshGet` wrote four (`w` was `1`
+for positions and `0` for normals and tangents); add the fourth component
+yourself if your vertex layout expects it.
 
 ## Installation
 
