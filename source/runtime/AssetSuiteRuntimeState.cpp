@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <cstdio>
 #include <cstring>
 #include <cstdint>
 #include <system_error>
@@ -350,47 +351,41 @@ AssetSuite::ErrorCode AssetSuite::Internal::RuntimeState::FileLoader::LoadToMemo
 		return ErrorCode::IoFailure;
 	}
 
-	std::ifstream file(fileName.c_str(), std::ios::in | std::ios::ate | std::ios::binary);
-	if (!file.is_open())
+	// C stdio without buffering reads straight into the output. std::ifstream
+	// took seconds for a 1 GB model that the OS already had cached.
+	const uintmax_t fileSize = std::filesystem::file_size(fileName, fileStatusError);
+	if (fileStatusError || fileSize > static_cast<uintmax_t>((std::numeric_limits<size_t>::max)() - 1))
 	{
 		return ErrorCode::IoFailure;
 	}
 
-	const std::streampos endPosition = file.tellg();
-	if (endPosition == std::streampos(-1))
+	std::FILE* file = nullptr;
+	if (_wfopen_s(&file, fileName.c_str(), L"rb") != 0 || !file)
 	{
 		return ErrorCode::IoFailure;
 	}
+	std::setvbuf(file, nullptr, _IONBF, 0);
 
-	file.seekg(0, std::ios::beg);
-	if (!file.good())
-	{
-		return ErrorCode::IoFailure;
-	}
-
-	const std::streampos beginPosition = file.tellg();
-	if (beginPosition == std::streampos(-1) || endPosition < beginPosition)
-	{
-		return ErrorCode::IoFailure;
-	}
-
-	const std::streamoff size = endPosition - beginPosition;
-	const auto unsignedSize = static_cast<uintmax_t>(size);
-	if (unsignedSize > static_cast<uintmax_t>((std::numeric_limits<std::streamsize>::max)()) ||
-		unsignedSize > static_cast<uintmax_t>((std::numeric_limits<size_t>::max)()))
-	{
-		return ErrorCode::IoFailure;
-	}
-
+	const size_t size = static_cast<size_t>(fileSize);
 	std::vector<uint8_t> loadedBytes;
-	if (size > 0)
+	loadedBytes.reserve(size + (isBinary ? 0 : 1));
+	loadedBytes.resize(size);
+	size_t total = 0;
+	while (total < size)
 	{
-		loadedBytes.resize(static_cast<size_t>(size));
-		file.read(reinterpret_cast<char*>(loadedBytes.data()), static_cast<std::streamsize>(size));
-		if (file.gcount() != static_cast<std::streamsize>(size) || !file)
+		constexpr size_t ChunkSize = 64 * 1024 * 1024;
+		const size_t read = std::fread(loadedBytes.data() + total, 1, (std::min)(ChunkSize, size - total), file);
+		if (read == 0)
 		{
-			return ErrorCode::IoFailure;
+			break;
 		}
+		total += read;
+	}
+	const bool failed = total != size || std::ferror(file);
+	std::fclose(file);
+	if (failed)
+	{
+		return ErrorCode::IoFailure;
 	}
 
 	if (!isBinary)

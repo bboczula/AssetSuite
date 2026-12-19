@@ -590,4 +590,119 @@ namespace ModelLoaderUnitTest
 			Assert::AreEqual(-4.005713f, vertex6.z);
 		}
 	};
+
+	TEST_CLASS(DecodeFaces)
+	{
+		static std::vector<BYTE> ToBuffer(const std::string& text)
+		{
+			std::vector<BYTE> buffer(text.begin(), text.end());
+			buffer.push_back('\0');
+			return buffer;
+		}
+
+	public:
+		TEST_METHOD(PolygonsAreSplitIntoATriangleFan)
+		{
+			auto buffer = ToBuffer(
+				"v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nv -1 1 0\n"
+				"f 1 2 3 4 5\n");
+			AssetSuite::ModelLoader loader;
+			AssetSuite::MeshDescriptor descriptor = {};
+			std::vector<BYTE> output;
+			Assert::IsTrue(loader.Decode(output, buffer.data(), descriptor));
+
+			Assert::AreEqual(3u, loader.GenNumOfFaces());
+			Assert::AreEqual(9u, descriptor.numOfVertices);
+			const unsigned int expected[3][3] = { { 0, 1, 2 }, { 0, 2, 3 }, { 0, 3, 4 } };
+			for (unsigned int f = 0; f < 3; f++)
+			{
+				for (unsigned int c = 0; c < 3; c++)
+				{
+					Assert::AreEqual(expected[f][c], loader.GetFace(f).vertexIndex[c]);
+				}
+			}
+		}
+
+		TEST_METHOD(NegativeIndicesCountBackFromTheCurrentElement)
+		{
+			auto buffer = ToBuffer(
+				"v 0 0 0\nv 1 0 0\nv 0 1 0\n"
+				"vt 0 0\nvt 1 0\nvt 0 1\n"
+				"vn 0 0 1\n"
+				"f -3/-3/-1 -2/-2/-1 -1/-1/-1\n");
+			AssetSuite::ModelLoader loader;
+			AssetSuite::MeshDescriptor descriptor = {};
+			std::vector<BYTE> output;
+			Assert::IsTrue(loader.Decode(output, buffer.data(), descriptor));
+
+			auto face = loader.GetFace(0);
+			for (unsigned int c = 0; c < 3; c++)
+			{
+				Assert::AreEqual(c, face.vertexIndex[c]);
+				Assert::AreEqual(c, face.textureIndex[c]);
+				Assert::AreEqual(0u, face.normalIndex[c]);
+			}
+		}
+
+		TEST_METHOD(VertexNormalFormWithoutTexCoords)
+		{
+			auto buffer = ToBuffer(
+				"v 0 0 0\nv 1 0 0\nv 0 1 0\nvn 0 0 1\n"
+				"f 1//1 2//1 3//1\r\n");
+			AssetSuite::ModelLoader loader;
+			AssetSuite::MeshDescriptor descriptor = {};
+			std::vector<BYTE> output;
+			Assert::IsTrue(loader.Decode(output, buffer.data(), descriptor));
+
+			auto face = loader.GetFace(0);
+			Assert::AreEqual(size_t(0), face.textureIndex.size());
+			Assert::AreEqual(size_t(3), face.normalIndex.size());
+			Assert::IsFalse(descriptor.hasTexCoords);
+		}
+
+		TEST_METHOD(ZeroIndexIsRejected)
+		{
+			auto buffer = ToBuffer("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 0 1 2\n");
+			AssetSuite::ModelLoader loader;
+			AssetSuite::MeshDescriptor descriptor = {};
+			std::vector<BYTE> output;
+			Assert::IsFalse(loader.Decode(output, buffer.data(), descriptor));
+		}
+
+		TEST_METHOD(LargeFilesAreJoinedInFileOrder)
+		{
+			// Big enough to be split across several parser threads. Every
+			// group adds its own triangle with relative indices, so a chunk
+			// boundary in the wrong place would show up as a wrong index.
+			std::string text;
+			const unsigned int groups = 200000;
+			for (unsigned int g = 0; g < groups; g++)
+			{
+				text += "g Group" + std::to_string(g) + "\n";
+				text += "v " + std::to_string(g) + " 0 0\nv 1 0 0\nv 0 1 0\n";
+				text += "vt 0 0\nvt 1 0\nvt 0 1\nvn 0 0 1\n";
+				text += (g % 2) ? "f -3/-3/-1 -2/-2/-1 -1/-1/-1\n" : "f " + std::to_string(g * 3 + 1) + "/" +
+					std::to_string(g * 3 + 1) + "/" + std::to_string(g + 1) + " -2/-2/-1 -1/-1/-1\n";
+			}
+			Assert::IsTrue(text.size() > 8u * 1024u * 1024u);
+			auto buffer = ToBuffer(text);
+			AssetSuite::ModelLoader loader;
+			AssetSuite::MeshDescriptor descriptor = {};
+			std::vector<BYTE> output;
+			Assert::IsTrue(loader.Decode(output, buffer.data(), descriptor));
+
+			Assert::AreEqual(groups, loader.GenNumOfFaces());
+			Assert::AreEqual(groups, loader.GetNumOfGroups());
+			for (unsigned int g = 0; g < groups; g += 997)
+			{
+				auto face = loader.GetFace(g);
+				Assert::AreEqual(g * 3, face.vertexIndex[0]);
+				Assert::AreEqual(g * 3 + 2, face.vertexIndex[2]);
+				Assert::AreEqual(g * 3 + 1, face.textureIndex[1]);
+				Assert::AreEqual(g, face.normalIndex[0]);
+				Assert::AreEqual(g, loader.GetGroupOffset("Group" + std::to_string(g)));
+				Assert::AreEqual(static_cast<float>(g), loader.GetVertex(face.vertexIndex[0]).x);
+			}
+		}
+	};
 }

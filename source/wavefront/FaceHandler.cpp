@@ -9,83 +9,67 @@ bool FaceHandler::Condition(const std::vector<std::string>& tokens)
 
 void FaceHandler::Handle(const std::vector<std::string>& tokens)
 {
-	bool isTiangulationNeeded = false;
-	if (tokens.size() == 5)
+	// Each corner is "v", "v/vt", "v//vn" or "v/vt/vn" with 1-based indices.
+	struct Corner
 	{
-		isTiangulationNeeded = true;
-	}
-
-	Face face;
-
-	for (int i = 1; i < tokens.size(); i++)
+		unsigned int vertex = 0;
+		unsigned int texture = 0;
+		unsigned int normal = 0;
+		bool hasTexture = false;
+		bool hasNormal = false;
+	};
+	std::vector<Corner> corners;
+	for (size_t i = 1; i < tokens.size(); i++)
 	{
-		std::vector<std::string> innerTokens;
-		char* first;
-		char* next = NULL;
-		first = strtok_s((char*)tokens[i].c_str(), "/", &next);
-
-		do
+		const std::string& token = tokens[i];
+		const size_t firstSlash = token.find('/');
+		Corner corner;
+		corner.vertex = std::stoi(token.substr(0, firstSlash)) - 1;
+		if (firstSlash != std::string::npos)
 		{
-			innerTokens.push_back(first);
-			if (next[0] == '/')
+			const size_t secondSlash = token.find('/', firstSlash + 1);
+			const std::string texture = token.substr(firstSlash + 1,
+				secondSlash == std::string::npos ? std::string::npos : secondSlash - firstSlash - 1);
+			if (!texture.empty())
 			{
-				// This means that we have empty element
-				innerTokens.push_back(std::string());
+				corner.texture = std::stoi(texture) - 1;
+				corner.hasTexture = true;
 			}
-		} while ((first = strtok_s(NULL, "/", &next)) != NULL);
-
-		if (innerTokens.size() == 1)
-		{
-			face.vertexIndex.push_back(std::stoi(innerTokens[0]) - 1);
-		}
-		else if (innerTokens.size() == 2)
-		{
-			face.vertexIndex.push_back(std::stoi(innerTokens[0]) - 1);
-			face.textureIndex.push_back(std::stoi(innerTokens[1]) - 1);
-		}
-		else if (innerTokens.size() == 3)
-		{
-			face.vertexIndex.push_back(std::stoi(innerTokens[0]) - 1);
-			if (!innerTokens[1].empty())
+			if (secondSlash != std::string::npos)
 			{
-				face.textureIndex.push_back(std::stoi(innerTokens[1]) - 1);
+				corner.normal = std::stoi(token.substr(secondSlash + 1)) - 1;
+				corner.hasNormal = true;
 			}
-			face.normalIndex.push_back(std::stoi(innerTokens[2]) - 1);
 		}
+		corners.push_back(corner);
 	}
 
-	if (!isTiangulationNeeded)
+	// Split polygons into a fan of triangles: (0, 1, 2), (0, 2, 3), ...
+	// A face with fewer than three corners is kept as it is, so the decoder
+	// can reject it.
+	const size_t triangles = corners.size() >= 3 ? corners.size() - 2 : 1;
+	for (size_t t = 0; t < triangles; t++)
 	{
-		faces.push_back(face);
-	}
-	else
-	{
-		auto tempIndex = face.vertexIndex.back();
-		face.vertexIndex.pop_back();
-
-		Face additional;
-		additional.vertexIndex.push_back(face.vertexIndex[0]);
-		additional.vertexIndex.push_back(face.vertexIndex[2]);
-		additional.vertexIndex.push_back(tempIndex);
-		if (face.textureIndex.size())
+		Face face;
+		const size_t order[3] = { 0, t + 1, t + 2 };
+		for (size_t index : order)
 		{
-			auto tempTexCoordIndex = face.textureIndex.back();
-			face.textureIndex.pop_back();
-			additional.textureIndex.push_back(face.textureIndex[0]);
-			additional.textureIndex.push_back(face.textureIndex[2]);
-			additional.textureIndex.push_back(tempTexCoordIndex);
+			if (index >= corners.size())
+			{
+				continue;
+			}
+			const Corner& corner = corners[index];
+			face.vertexIndex.push_back(corner.vertex);
+			if (corner.hasTexture)
+			{
+				face.textureIndex.push_back(corner.texture);
+			}
+			if (corner.hasNormal)
+			{
+				face.normalIndex.push_back(corner.normal);
+			}
 		}
-		if (face.normalIndex.size())
-		{
-			auto tempNormalIndex = face.normalIndex.back();
-			face.normalIndex.pop_back();
-			additional.normalIndex.push_back(face.normalIndex[0]);
-			additional.normalIndex.push_back(face.normalIndex[2]);
-			additional.normalIndex.push_back(tempNormalIndex);
-		}
-
 		faces.push_back(face);
-		faces.push_back(additional);
 	}
 }
 
