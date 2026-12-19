@@ -1233,61 +1233,119 @@ namespace GeneralUnitTests
 		}
 	};
 
+	// These tests cover the file, image and mesh behavior that the 1.x Manager
+	// tests used to check, through the 2.0 public API.
+	struct TestContext
+	{
+		AssetSuite::ContextHandle context = nullptr;
+
+		TestContext()
+		{
+			Assert::AreEqual(true, AssetSuite::Result::Success == AssetSuite::CreateContext(nullptr, &context));
+		}
+
+		~TestContext()
+		{
+			AssetSuite::DestroyContext(&context);
+		}
+	};
+
+	std::vector<float> CopySubmeshAttribute(
+		AssetSuite::ContextHandle context,
+		const char* path,
+		const char* submeshName,
+		AssetSuite::MeshAttributeFlags attribute)
+	{
+		AssetSuite::MeshHandle mesh = nullptr;
+		Assert::AreEqual(true, AssetSuite::Result::Success == AssetSuite::DecodeMeshFromFile(context, path, &mesh));
+
+		uint32_t submesh = 0;
+		Assert::AreEqual(true, AssetSuite::Result::Success == AssetSuite::FindMeshSubmesh(context, mesh, submeshName, &submesh));
+
+		uint64_t requiredSize = 0;
+		Assert::AreEqual(true, AssetSuite::Result::ErrorOutputBufferTooSmall ==
+			AssetSuite::CopyMeshVertices(context, mesh, submesh, attribute, nullptr, 0, &requiredSize));
+
+		std::vector<float> values(static_cast<size_t>(requiredSize / sizeof(float)));
+		Assert::AreEqual(true, AssetSuite::Result::Success ==
+			AssetSuite::CopyMeshVertices(context, mesh, submesh, attribute, values.data(), requiredSize, nullptr));
+
+		Assert::AreEqual(true, AssetSuite::Result::Success == AssetSuite::ReleaseMesh(context, &mesh));
+		return values;
+	}
+
+	void AssertValues(const std::vector<float>& expected, const std::vector<float>& actual)
+	{
+		Assert::AreEqual(expected.size(), actual.size());
+		for (size_t i = 0; i < expected.size(); ++i)
+		{
+			Assert::AreEqual(expected[i], actual[i]);
+		}
+	}
+
 	TEST_CLASS(FileExtensionsTests)
 	{
 	public:
 
 		TEST_METHOD(ImageUnsupportedExtensionUsesRecognizedSignature)
 		{
-			AssetSuite::Manager manager;
+			TestContext scope;
+			AssetSuite::ImageHandle image = nullptr;
 
-			manager.ImageLoad("test_file.xyz");
-			auto error = manager.ImageDecode(AssetSuite::ImageDecoders::Auto);
-			Assert::AreEqual(true, AssetSuite::ErrorCode::OK == error);
+			auto result = AssetSuite::DecodeImageFromFile(scope.context, "test_file.xyz", &image);
+			Assert::AreEqual(true, AssetSuite::Result::Success == result);
+			Assert::IsNotNull(image);
 		}
 
 		TEST_METHOD(ImageOpeningNonExistingFile)
 		{
-			AssetSuite::Manager manager;
+			TestContext scope;
+			AssetSuite::BlobHandle blob = nullptr;
 
-			auto error = manager.ImageLoad("non-existing-image.bmp");
+			auto result = AssetSuite::LoadFile(scope.context, "non-existing-image.bmp", &blob);
 
-			Assert::AreEqual(true, AssetSuite::ErrorCode::NonExistingFile == error);
+			Assert::AreEqual(true, AssetSuite::Result::ErrorFileNotFound == result);
+			Assert::IsNull(blob);
 		}
 
-		TEST_METHOD(ImageFailedLoadClearsPreviousRawBuffer)
+		TEST_METHOD(ImageFailedLoadLeavesEarlierBlobIntact)
 		{
-			AssetSuite::Manager manager;
+			TestContext scope;
+			AssetSuite::BlobHandle loaded = nullptr;
+			AssetSuite::BlobHandle missing = nullptr;
 
-			auto error = manager.ImageLoad("test_file.xyz");
-			Assert::AreEqual(true, AssetSuite::ErrorCode::OK == error);
+			auto result = AssetSuite::LoadFile(scope.context, "test_file.xyz", &loaded);
+			Assert::AreEqual(true, AssetSuite::Result::Success == result);
 
-			error = manager.ImageLoad("non-existing-image.bmp");
-			Assert::AreEqual(true, AssetSuite::ErrorCode::NonExistingFile == error);
+			result = AssetSuite::LoadFile(scope.context, "non-existing-image.bmp", &missing);
+			Assert::AreEqual(true, AssetSuite::Result::ErrorFileNotFound == result);
+			Assert::IsNull(missing);
 
-			error = manager.ImageDecode(AssetSuite::ImageDecoders::Auto);
-			Assert::AreEqual(true, AssetSuite::ErrorCode::RawBufferIsEmpty == error);
+			AssetSuite::ImageHandle image = nullptr;
+			result = AssetSuite::DecodeImage(scope.context, loaded, &image);
+			Assert::AreEqual(true, AssetSuite::Result::Success == result);
 		}
 
-		TEST_METHOD(RawBufferIsEmpty)
+		TEST_METHOD(DecodeWithoutLoadedBlob)
 		{
-			// In this test we don't need real data
-			std::vector<BYTE> output;
-			AssetSuite::Manager manager;
+			TestContext scope;
+			AssetSuite::ImageHandle image = nullptr;
 
-			auto error = manager.ImageDecode(AssetSuite::ImageDecoders::Auto);
-			Assert::AreEqual(true, AssetSuite::ErrorCode::RawBufferIsEmpty == error);
+			auto result = AssetSuite::DecodeImage(scope.context, nullptr, &image);
+			Assert::AreEqual(true, AssetSuite::Result::ErrorInvalidHandle == result);
+			Assert::IsNull(image);
 		}
 
-		TEST_METHOD(DecodedBufferIsEmpty)
+		TEST_METHOD(CopyWithoutDecodedImage)
 		{
-			// In this test we don't need real data
-			std::vector<BYTE> output;
-			AssetSuite::ImageDescriptor imageDescriptor;
-			AssetSuite::Manager manager;
+			TestContext scope;
+			std::vector<uint8_t> output(16);
+			uint64_t byteCount = 1;
 
-			auto error = manager.ImageGet(AssetSuite::OutputFormat::RGB8, output, imageDescriptor);
-			Assert::AreEqual(true, AssetSuite::ErrorCode::DecodedBufferIsEmpty == error);
+			auto result = AssetSuite::CopyImagePixels(
+				scope.context, nullptr, AssetSuite::PixelFormat::RGB8, output.data(), output.size(), &byteCount);
+			Assert::AreEqual(true, AssetSuite::Result::ErrorInvalidHandle == result);
+			Assert::AreEqual(static_cast<uint64_t>(0), byteCount);
 		}
 	};
 
@@ -1296,169 +1354,86 @@ namespace GeneralUnitTests
 	public:
 		TEST_METHOD(OpeningNonExistingFile)
 		{
-			std::vector<FLOAT> output;
-			AssetSuite::Manager manager;
+			TestContext scope;
+			AssetSuite::MeshHandle mesh = nullptr;
 
-			auto error = manager.MeshLoad("non-existing-mesh.obj");
-			Assert::AreEqual(true, AssetSuite::ErrorCode::NonExistingFile == error);
+			auto result = AssetSuite::DecodeMeshFromFile(scope.context, "non-existing-mesh.obj", &mesh);
+			Assert::AreEqual(true, AssetSuite::Result::ErrorFileNotFound == result);
+			Assert::IsNull(mesh);
 		}
 
-		TEST_METHOD(FailedMeshLoadClearsPreviousRawBuffer)
+		TEST_METHOD(FailedMeshLoadLeavesEarlierBlobIntact)
 		{
-			AssetSuite::Manager manager;
+			TestContext scope;
+			AssetSuite::BlobHandle loaded = nullptr;
+			AssetSuite::BlobHandle missing = nullptr;
 
-			auto error = manager.MeshLoad("test_mesh.obj");
-			Assert::AreEqual(true, AssetSuite::ErrorCode::OK == error);
+			auto result = AssetSuite::LoadFile(scope.context, "test_mesh.obj", &loaded);
+			Assert::AreEqual(true, AssetSuite::Result::Success == result);
 
-			error = manager.MeshLoad("non-existing-mesh.obj");
-			Assert::AreEqual(true, AssetSuite::ErrorCode::NonExistingFile == error);
+			result = AssetSuite::LoadFile(scope.context, "non-existing-mesh.obj", &missing);
+			Assert::AreEqual(true, AssetSuite::Result::ErrorFileNotFound == result);
+			Assert::IsNull(missing);
 
-			error = manager.MeshDecode(AssetSuite::MeshDecoders::Auto);
-			Assert::AreEqual(true, AssetSuite::ErrorCode::RawBufferIsEmpty == error);
+			AssetSuite::MeshHandle mesh = nullptr;
+			result = AssetSuite::DecodeMesh(scope.context, loaded, &mesh);
+			Assert::AreEqual(true, AssetSuite::Result::Success == result);
 		}
 
 		TEST_METHOD(FileTypeNotSupported)
 		{
-			std::vector<FLOAT> output;
-			AssetSuite::Manager manager;
+			TestContext scope;
+			AssetSuite::MeshHandle mesh = nullptr;
 
-			manager.MeshLoad("test_file.xyz");
-			auto error = manager.MeshDecode(AssetSuite::MeshDecoders::Auto);
-			Assert::AreEqual(true, AssetSuite::ErrorCode::FileTypeNotSupported == error);
+			auto result = AssetSuite::DecodeMeshFromFile(scope.context, "test_file.xyz", &mesh);
+			Assert::AreEqual(true, AssetSuite::Result::ErrorUnsupportedFormat == result);
+			Assert::IsNull(mesh);
 		}
-		TEST_METHOD(MeshPostion)
+
+		TEST_METHOD(MeshPosition)
 		{
-			AssetSuite::Manager manager;
+			TestContext scope;
 
-			auto error = manager.MeshLoad("test_mesh.obj");
-			Assert::AreEqual(true, AssetSuite::ErrorCode::OK == error);
-
-			error = manager.MeshDecode(AssetSuite::MeshDecoders::Auto);
-			Assert::AreEqual(true, AssetSuite::ErrorCode::OK == error);
-
-			std::vector<FLOAT> output;
-			AssetSuite::MeshDescriptor descriptor;
-			error = manager.MeshGet("TriangleOne_Mesh\r", AssetSuite::MeshOutputFormat::POSITION, output, descriptor);
-			Assert::AreEqual(true, AssetSuite::ErrorCode::OK == error);
-
-			// Three vertices, each have four components
-			Assert::AreEqual((size_t)12, output.size());
-
-			// Check if the data is correct
-			Assert::AreEqual(-1.0f, output[0]);
-			Assert::AreEqual(0.0f, output[1]);
-			Assert::AreEqual(1.0f, output[2]);
-			Assert::AreEqual(1.0f, output[3]);
-
-			Assert::AreEqual(1.0f, output[4]);
-			Assert::AreEqual(0.0f, output[5]);
-			Assert::AreEqual(1.0f, output[6]);
-			Assert::AreEqual(1.0f, output[7]);
-
-			Assert::AreEqual(-1.0f, output[8]);
-			Assert::AreEqual(0.0f, output[9]);
-			Assert::AreEqual(-1.0f, output[10]);
-			Assert::AreEqual(1.0f, output[11]);
+			// Three vertices, each with three components
+			AssertValues(
+				{ -1.0f, 0.0f, 1.0f,
+				  1.0f, 0.0f, 1.0f,
+				  -1.0f, 0.0f, -1.0f },
+				CopySubmeshAttribute(scope.context, "test_mesh.obj", "TriangleOne_Mesh", AssetSuite::MeshAttributeFlags::Position));
 		}
 
 		TEST_METHOD(MeshNormal)
 		{
-			AssetSuite::Manager manager;
+			TestContext scope;
 
-			auto error = manager.MeshLoad("test_mesh.obj");
-			Assert::AreEqual(true, AssetSuite::ErrorCode::OK == error);
-
-			error = manager.MeshDecode(AssetSuite::MeshDecoders::Auto);
-			Assert::AreEqual(true, AssetSuite::ErrorCode::OK == error);
-
-			std::vector<FLOAT> output;
-			AssetSuite::MeshDescriptor descriptor;
-			error = manager.MeshGet("TriangleOne_Mesh\r", AssetSuite::MeshOutputFormat::NORMAL, output, descriptor);
-			Assert::AreEqual(true, AssetSuite::ErrorCode::OK == error);
-
-			// Three vertices, each have four components
-			Assert::AreEqual((size_t)12, output.size());
-
-			// Check if the data is correct
-			Assert::AreEqual(0.0f, output[0]);
-			Assert::AreEqual(1.0f, output[1]);
-			Assert::AreEqual(0.0f, output[2]);
-			Assert::AreEqual(0.0f, output[3]);
-
-			Assert::AreEqual(0.0f, output[4]);
-			Assert::AreEqual(1.0f, output[5]);
-			Assert::AreEqual(0.0f, output[6]);
-			Assert::AreEqual(0.0f, output[7]);
-
-			Assert::AreEqual(0.0f, output[8]);
-			Assert::AreEqual(1.0f, output[9]);
-			Assert::AreEqual(0.0f, output[10]);
-			Assert::AreEqual(0.0f, output[11]);
+			AssertValues(
+				{ 0.0f, 1.0f, 0.0f,
+				  0.0f, 1.0f, 0.0f,
+				  0.0f, 1.0f, 0.0f },
+				CopySubmeshAttribute(scope.context, "test_mesh.obj", "TriangleOne_Mesh", AssetSuite::MeshAttributeFlags::Normal));
 		}
 
 		TEST_METHOD(MeshTangent)
 		{
-			AssetSuite::Manager manager;
+			TestContext scope;
 
-			auto error = manager.MeshLoad("tangent_mesh_1.obj");
-			Assert::AreEqual(true, AssetSuite::ErrorCode::OK == error);
-
-			
-			error = manager.MeshDecode(AssetSuite::MeshDecoders::Auto);
-			Assert::AreEqual(true, AssetSuite::ErrorCode::OK == error);
-
-			std::vector<FLOAT> output;
-			AssetSuite::MeshDescriptor descriptor;
-			error = manager.MeshGet("TriangleOne_Mesh\r", AssetSuite::MeshOutputFormat::TANGENT, output, descriptor);
-			Assert::AreEqual(true, AssetSuite::ErrorCode::OK == error);
-
-			// Three vertices, each have four components
-			Assert::AreEqual((size_t)12, output.size());
-
-			// Check if the data is correct
-			Assert::AreEqual(2.0f, output[0]);
-			Assert::AreEqual(0.0f, output[1]);
-			Assert::AreEqual(0.0f, output[2]);
-			Assert::AreEqual(0.0f, output[3]);
-
-			Assert::AreEqual(2.0f, output[4]);
-			Assert::AreEqual(0.0f, output[5]);
-			Assert::AreEqual(0.0f, output[6]);
-			Assert::AreEqual(0.0f, output[7]);
-
-			Assert::AreEqual(2.0f, output[8]);
-			Assert::AreEqual(0.0f, output[9]);
-			Assert::AreEqual(0.0f, output[10]);
-			Assert::AreEqual(0.0f, output[11]);
+			AssertValues(
+				{ 2.0f, 0.0f, 0.0f,
+				  2.0f, 0.0f, 0.0f,
+				  2.0f, 0.0f, 0.0f },
+				CopySubmeshAttribute(scope.context, "tangent_mesh_1.obj", "TriangleOne_Mesh", AssetSuite::MeshAttributeFlags::Tangent));
 		}
 
 		TEST_METHOD(MeshTexCoords)
 		{
-			AssetSuite::Manager manager;
+			TestContext scope;
 
-			auto error = manager.MeshLoad("test_mesh.obj");
-			Assert::AreEqual(true, AssetSuite::ErrorCode::OK == error);
-
-			error = manager.MeshDecode(AssetSuite::MeshDecoders::Auto);
-			Assert::AreEqual(true, AssetSuite::ErrorCode::OK == error);
-
-			std::vector<FLOAT> output;
-			AssetSuite::MeshDescriptor descriptor;
-			error = manager.MeshGet("TriangleOne_Mesh\r", AssetSuite::MeshOutputFormat::TEXCOORD, output, descriptor);
-			Assert::AreEqual(true, AssetSuite::ErrorCode::OK == error);
-
-			// Three vertices, each have two components
-			Assert::AreEqual((size_t)6, output.size());
-
-			// Check if the data is correct
-			Assert::AreEqual(-2.0f, output[0]);
-			Assert::AreEqual(-1.0f, output[1]);
-
-			Assert::AreEqual(3.0f, output[2]);
-			Assert::AreEqual(-2.0f, output[3]);
-
-			Assert::AreEqual(-2.0f, output[4]);
-			Assert::AreEqual(3.0f, output[5]);
+			// Three vertices, each with two components
+			AssertValues(
+				{ -2.0f, -1.0f,
+				  3.0f, -2.0f,
+				  -2.0f, 3.0f },
+				CopySubmeshAttribute(scope.context, "test_mesh.obj", "TriangleOne_Mesh", AssetSuite::MeshAttributeFlags::TexCoord));
 		}
 	};
 }
