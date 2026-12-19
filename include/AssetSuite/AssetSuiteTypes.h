@@ -21,6 +21,7 @@ namespace AssetSuite
 		ErrorInvalidHandle = -8,
 		ErrorIoFailure = -9,
 		ErrorMalformedData = -10,
+		ErrorNotFound = -11,
 		ErrorUnknown = -1000
 	};
 

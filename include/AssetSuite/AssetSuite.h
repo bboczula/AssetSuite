@@ -126,6 +126,65 @@ namespace AssetSuite
 		uint64_t destinationSize,
 		uint64_t* outByteCount);
 
+	// Finds a submesh of a runtime-owned mesh by name and writes its index to
+	// outSubmeshIndex. Submesh indices run from 0 to MeshDesc::submeshCount - 1
+	// in file order. For Wavefront OBJ the name is the "g" group name, such as
+	// "Earth_Mesh", compared case-sensitively and without trailing whitespace.
+	// Triangles before the first group form a submesh with no name, which no
+	// name finds. A group without triangles is not a submesh. When several
+	// submeshes share a name, the first one is found.
+	//
+	// Passing a null context returns Result::ErrorInvalidContext. Passing a
+	// null, stale, or foreign-context mesh handle returns
+	// Result::ErrorInvalidHandle. Passing a null or empty name, or a null
+	// outSubmeshIndex, returns Result::ErrorInvalidArgument. A name that no
+	// submesh has returns Result::ErrorNotFound. outSubmeshIndex is written
+	// only on success.
+	ASSET_SUITE_API Result FindMeshSubmesh(
+		ContextHandle context,
+		MeshHandle mesh,
+		const char* name,
+		uint32_t* outSubmeshIndex);
+
+	// Copies one vertex attribute of one submesh into a caller-owned buffer as
+	// 32-bit floats. The data is a non-indexed triangle list: three vertices
+	// per triangle, in file order, with quads split into two triangles. Each
+	// vertex is tightly packed with no padding:
+	//   MeshAttributeFlags::Position  x, y, z    (3 floats)
+	//   MeshAttributeFlags::Normal    x, y, z    (3 floats)
+	//   MeshAttributeFlags::TexCoord  u, v       (2 floats, as stored in the file)
+	//   MeshAttributeFlags::Tangent   x, y, z    (3 floats, one per triangle,
+	//                                             derived from UVs, not normalized)
+	// so the required size is triangleCount * 3 * components * 4 bytes. Copies of different attributes of the same submesh line up vertex
+	// for vertex. Normals come from the file, or are flat per-triangle normals
+	// where the file has none. The destination needs no particular alignment.
+	// The mesh remains owned by the context and is not modified.
+	//
+	// outByteCount is optional. When it is not null it receives the number of
+	// bytes written on success, the required size on
+	// Result::ErrorOutputBufferTooSmall, and zero on any other failure. Passing
+	// a null destination with destinationSize zero is a valid size query: it
+	// returns Result::ErrorOutputBufferTooSmall with the required size.
+	//
+	// Passing a null context returns Result::ErrorInvalidContext. Passing a
+	// null, stale, or foreign-context mesh handle returns
+	// Result::ErrorInvalidHandle. Passing an attribute other than exactly one of
+	// Position, Normal, TexCoord or Tangent, a submeshIndex not below
+	// MeshDesc::submeshCount, or a null destination with a non-zero
+	// destinationSize returns Result::ErrorInvalidArgument. Requesting an
+	// attribute that is not set in MeshDesc::attributeFlags returns
+	// Result::ErrorUnsupportedFormat. A destinationSize below the required size
+	// returns Result::ErrorOutputBufferTooSmall and writes nothing to
+	// destination.
+	ASSET_SUITE_API Result CopyMeshVertices(
+		ContextHandle context,
+		MeshHandle mesh,
+		uint32_t submeshIndex,
+		MeshAttributeFlags attribute,
+		void* destination,
+		uint64_t destinationSize,
+		uint64_t* outByteCount);
+
 	// Releases a runtime-owned image handle and sets the caller's handle to
 	// nullptr on success. Passing a null context returns
 	// Result::ErrorInvalidContext. Passing nullptr, a pointer to a null image

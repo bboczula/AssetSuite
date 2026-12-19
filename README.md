@@ -257,6 +257,85 @@ The decoded image stays owned by the context until `AssetSuite::ReleaseImage`
 or `AssetSuite::DestroyContext`, so it can be copied more than once, for
 example into an `RGBA8` texture upload buffer and an `RGB8` thumbnail.
 
+### Copying a submesh into vertex buffers
+
+`AssetSuite::FindMeshSubmesh` finds a submesh by name. For Wavefront OBJ files
+that is the `g` group name, such as `Earth_Mesh`. Submeshes can also be
+addressed by index, from `0` to `MeshDesc::submeshCount - 1`.
+`AssetSuite::CopyMeshVertices` then copies one attribute of that submesh into
+memory the caller owns, as a non-indexed triangle list of 32-bit floats: three
+per position, normal and tangent, and two per texture coordinate. The size
+query works the same way as for `CopyImagePixels`, and copies of different
+attributes line up vertex for vertex.
+
+```cpp
+#include <AssetSuite/AssetSuite.h>
+
+#include <cstdint>
+#include <vector>
+
+AssetSuite::Result CopyAttribute(
+	AssetSuite::ContextHandle context,
+	AssetSuite::MeshHandle mesh,
+	uint32_t submesh,
+	AssetSuite::MeshAttributeFlags attribute,
+	std::vector<float>& values)
+{
+	uint64_t requiredSize = 0;
+	AssetSuite::Result result = AssetSuite::CopyMeshVertices(context, mesh, submesh, attribute, nullptr, 0, &requiredSize);
+	if (result != AssetSuite::Result::ErrorOutputBufferTooSmall)
+	{
+		return result;
+	}
+
+	values.resize(static_cast<size_t>(requiredSize / sizeof(float)));
+	return AssetSuite::CopyMeshVertices(context, mesh, submesh, attribute, values.data(), requiredSize, nullptr);
+}
+
+AssetSuite::Result LoadEarth(const char* path, std::vector<float>& positions, std::vector<float>& uvs, std::vector<float>& normals)
+{
+	AssetSuite::ContextHandle context = nullptr;
+	AssetSuite::Result result = AssetSuite::CreateContext(nullptr, &context);
+	if (result != AssetSuite::Result::Success)
+	{
+		return result;
+	}
+
+	AssetSuite::MeshHandle mesh = nullptr;
+	result = AssetSuite::DecodeMeshFromFile(context, path, &mesh);
+
+	uint32_t earth = 0;
+	if (result == AssetSuite::Result::Success)
+	{
+		result = AssetSuite::FindMeshSubmesh(context, mesh, "Earth_Mesh", &earth);
+	}
+	if (result == AssetSuite::Result::Success)
+	{
+		result = CopyAttribute(context, mesh, earth, AssetSuite::MeshAttributeFlags::Position, positions);
+	}
+	if (result == AssetSuite::Result::Success)
+	{
+		result = CopyAttribute(context, mesh, earth, AssetSuite::MeshAttributeFlags::TexCoord, uvs);
+	}
+	if (result == AssetSuite::Result::Success)
+	{
+		result = CopyAttribute(context, mesh, earth, AssetSuite::MeshAttributeFlags::Normal, normals);
+	}
+
+	if (mesh)
+	{
+		AssetSuite::ReleaseMesh(context, &mesh);
+	}
+	AssetSuite::DestroyContext(&context);
+	return result;
+}
+```
+
+A name that no submesh has returns `AssetSuite::Result::ErrorNotFound`.
+Requesting an attribute the mesh does not have, such as `TexCoord` for an OBJ
+file without `vt` lines, returns `AssetSuite::Result::ErrorUnsupportedFormat`;
+`MeshDesc::attributeFlags` says up front which attributes are available.
+
 ## Integration
 
 Build the project with Premake-generated Visual Studio projects. The package output contains Debug and Release binaries plus the public SDK headers under `bin/<Config>/inc/AssetSuite`.

@@ -60,6 +60,42 @@ namespace
 		}
 	}
 
+	// Floats per vertex for the attributes CopyMeshVertices can copy, or zero
+	// for anything that is not exactly one of them.
+	uint64_t MeshAttributeComponentCount(AssetSuite::MeshAttributeFlags attribute) noexcept
+	{
+		switch (attribute)
+		{
+		case AssetSuite::MeshAttributeFlags::Position:
+		case AssetSuite::MeshAttributeFlags::Normal:
+		case AssetSuite::MeshAttributeFlags::Tangent:
+			return 3;
+		case AssetSuite::MeshAttributeFlags::TexCoord:
+			return 2;
+		default:
+			return 0;
+		}
+	}
+
+	const std::vector<float>* MeshAttributeStream(
+		const AssetSuite::MeshGeometry& geometry,
+		AssetSuite::MeshAttributeFlags attribute) noexcept
+	{
+		switch (attribute)
+		{
+		case AssetSuite::MeshAttributeFlags::Position:
+			return &geometry.positions;
+		case AssetSuite::MeshAttributeFlags::Normal:
+			return &geometry.normals;
+		case AssetSuite::MeshAttributeFlags::Tangent:
+			return &geometry.tangents;
+		case AssetSuite::MeshAttributeFlags::TexCoord:
+			return &geometry.texCoords;
+		default:
+			return nullptr;
+		}
+	}
+
 	AssetSuite::Result MapFileLoadResult(AssetSuite::ErrorCode error)
 	{
 		switch (error)
@@ -133,6 +169,8 @@ const char* AssetSuite::GetResultString(Result result)
 		return "Error: IO failure";
 	case Result::ErrorMalformedData:
 		return "Error: malformed data";
+	case Result::ErrorNotFound:
+		return "Error: not found";
 	case Result::ErrorUnknown:
 		return "Error: unknown";
 	default:
@@ -479,6 +517,123 @@ AssetSuite::Result AssetSuite::CopyImagePixels(
 				targetPixel[3] = 0xFF;
 			}
 		}
+	}
+
+	if (outByteCount)
+	{
+		*outByteCount = requiredSize;
+	}
+
+	return Result::Success;
+}
+
+AssetSuite::Result AssetSuite::FindMeshSubmesh(
+	ContextHandle context,
+	MeshHandle mesh,
+	const char* name,
+	uint32_t* outSubmeshIndex)
+{
+	if (!context)
+	{
+		return Result::ErrorInvalidContext;
+	}
+
+	const AssetSuiteMesh_t* storedMesh = context->Runtime().MeshStorage().Get(mesh);
+	if (!storedMesh)
+	{
+		return Result::ErrorInvalidHandle;
+	}
+
+	if (!name || name[0] == '\0' || !outSubmeshIndex)
+	{
+		return Result::ErrorInvalidArgument;
+	}
+
+	const auto& submeshes = storedMesh->geometry.submeshes;
+	for (size_t index = 0; index < submeshes.size(); ++index)
+	{
+		if (submeshes[index].hasName && submeshes[index].name == name)
+		{
+			*outSubmeshIndex = static_cast<uint32_t>(index);
+			return Result::Success;
+		}
+	}
+
+	return Result::ErrorNotFound;
+}
+
+AssetSuite::Result AssetSuite::CopyMeshVertices(
+	ContextHandle context,
+	MeshHandle mesh,
+	uint32_t submeshIndex,
+	MeshAttributeFlags attribute,
+	void* destination,
+	uint64_t destinationSize,
+	uint64_t* outByteCount)
+{
+	if (outByteCount)
+	{
+		*outByteCount = 0;
+	}
+
+	if (!context)
+	{
+		return Result::ErrorInvalidContext;
+	}
+
+	const AssetSuiteMesh_t* storedMesh = context->Runtime().MeshStorage().Get(mesh);
+	if (!storedMesh)
+	{
+		return Result::ErrorInvalidHandle;
+	}
+
+	const uint64_t componentCount = MeshAttributeComponentCount(attribute);
+	if (componentCount == 0 ||
+		submeshIndex >= storedMesh->desc.submeshCount ||
+		(!destination && destinationSize != 0))
+	{
+		return Result::ErrorInvalidArgument;
+	}
+
+	if ((storedMesh->desc.attributeFlags & static_cast<uint32_t>(attribute)) == 0)
+	{
+		return Result::ErrorUnsupportedFormat;
+	}
+
+	// Check the stored geometry against the descriptor before touching it, so
+	// a decoder that produced inconsistent data can never cause an
+	// out-of-bounds read.
+	const MeshGeometry& geometry = storedMesh->geometry;
+	const std::vector<float>* stream = MeshAttributeStream(geometry, attribute);
+	if (!stream ||
+		geometry.submeshes.size() != storedMesh->desc.submeshCount ||
+		static_cast<uint64_t>(stream->size()) != static_cast<uint64_t>(storedMesh->desc.vertexCount) * componentCount)
+	{
+		return Result::ErrorMalformedData;
+	}
+
+	const MeshSubmeshRange& submesh = geometry.submeshes[submeshIndex];
+	const uint64_t firstFloat = static_cast<uint64_t>(submesh.firstTriangle) * 3 * componentCount;
+	const uint64_t floatCount = static_cast<uint64_t>(submesh.triangleCount) * 3 * componentCount;
+	if (firstFloat > stream->size() || floatCount > stream->size() - firstFloat)
+	{
+		return Result::ErrorMalformedData;
+	}
+
+	const uint64_t requiredSize = floatCount * sizeof(float);
+	if (destinationSize < requiredSize)
+	{
+		if (outByteCount)
+		{
+			*outByteCount = requiredSize;
+		}
+
+		return Result::ErrorOutputBufferTooSmall;
+	}
+
+	if (requiredSize != 0)
+	{
+		std::memcpy(destination, stream->data() + firstFloat, static_cast<size_t>(requiredSize));
 	}
 
 	if (outByteCount)

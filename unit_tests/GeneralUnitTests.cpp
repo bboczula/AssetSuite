@@ -209,6 +209,7 @@ namespace GeneralUnitTests
 			AssertResultString(AssetSuite::Result::ErrorInvalidHandle, "Error: invalid handle");
 			AssertResultString(AssetSuite::Result::ErrorIoFailure, "Error: IO failure");
 			AssertResultString(AssetSuite::Result::ErrorMalformedData, "Error: malformed data");
+			AssertResultString(AssetSuite::Result::ErrorNotFound, "Error: not found");
 			AssertResultString(AssetSuite::Result::ErrorUnknown, "Error: unknown");
 		}
 

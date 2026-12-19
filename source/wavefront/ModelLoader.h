@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "../common/MeshDecoder.h"
+#include "../common/MeshGeometry.h"
 
 #include "Handler.h"
 #include "VertexHandler.h"
@@ -24,6 +25,7 @@ namespace AssetSuite
 		ModelLoader();
 		~ModelLoader();
 		bool Decode(std::vector<BYTE>& output, BYTE* buffer, MeshDescriptor& descriptor);
+		bool ExportGeometry(MeshGeometry& geometry) const override;
 		void GenerateNormals();
 		void GenerateTangents();
 		void DumpToFile(std::string filename);
@@ -40,6 +42,8 @@ namespace AssetSuite
 		bool HasGroup(const std::string& key);
 		void Reset();
 	private:
+		bool HasValidFaceIndices() const;
+		std::vector<MeshSubmeshRange> BuildSubmeshRanges() const;
 		void FillDescriptor(MeshDescriptor& descriptor) const;
 		VertexHandler* vertexHandler;
 		NormalHandler* normalHandler;

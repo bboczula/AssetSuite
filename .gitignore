@@ -6,6 +6,8 @@
 *.lo
 *.o
 *.obj
+# Wavefront OBJ test meshes are source files, not compiler output.
+!test_images/*.obj
 
 # Precompiled Headers
 *.gch

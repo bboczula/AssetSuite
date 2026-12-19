@@ -2,6 +2,7 @@
 #include "AssetSuiteRuntimeDiagnostics.h"
 
 #include <new>
+#include <stdexcept>
 #include <utility>
 #include <vector>
 
@@ -284,7 +285,31 @@ AssetSuite::Result AssetSuite::Internal::RuntimeContext::DecodeMeshBlob(
 
 	std::vector<BYTE> decodedBytes;
 	MeshDescriptor descriptor = {};
-	if (!meshDecoder->Decode(decodedBytes, decodeBuffer.data(), descriptor))
+	MeshGeometry geometry;
+	bool decoded = false;
+	try
+	{
+		// Decoders are shared by the context and reset on every Decode, so the
+		// vertex data is copied out now and kept with the mesh handle.
+		decoded = meshDecoder->Decode(decodedBytes, decodeBuffer.data(), descriptor) &&
+			meshDecoder->ExportGeometry(geometry);
+	}
+	catch (const std::bad_alloc&)
+	{
+		return Result::ErrorOutOfMemory;
+	}
+	catch (const std::logic_error&)
+	{
+		// Number parsing in text decoders throws std::invalid_argument or
+		// std::out_of_range for tokens that are not numbers.
+		decoded = false;
+	}
+	catch (...)
+	{
+		return Result::ErrorUnknown;
+	}
+
+	if (!decoded)
 	{
 		EmitDiagnostic(
 			ErrorCode::Undefined,
@@ -303,7 +328,7 @@ AssetSuite::Result AssetSuite::Internal::RuntimeContext::DecodeMeshBlob(
 
 	try
 	{
-		*outMesh = MeshStorage().Create(publicDesc, std::move(decodedBytes));
+		*outMesh = MeshStorage().Create(publicDesc, std::move(decodedBytes), std::move(geometry));
 	}
 	catch (const std::bad_alloc&)
 	{

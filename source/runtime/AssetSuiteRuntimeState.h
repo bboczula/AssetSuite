@@ -15,6 +15,7 @@
 #include "../common/ImageDecoder.h"
 #include "../common/ImageEncoder.h"
 #include "../common/MeshDecoder.h"
+#include "../common/MeshGeometry.h"
 #include "../common/AssetSuite.h"
 
 namespace AssetSuite
@@ -35,6 +36,7 @@ namespace AssetSuite
 	{
 		MeshDesc desc = {};
 		std::vector<uint8_t> bytes;
+		MeshGeometry geometry;
 	};
 }
 
@@ -114,7 +116,7 @@ namespace AssetSuite::Internal
 
 		struct MeshStorage
 		{
-			MeshHandle Create(MeshDesc desc, std::vector<uint8_t> bytes);
+			MeshHandle Create(MeshDesc desc, std::vector<uint8_t> bytes, MeshGeometry geometry = {});
 			bool Owns(MeshHandle mesh) const noexcept;
 			const AssetSuiteMesh_t* Get(MeshHandle mesh) const noexcept;
 			Result Release(MeshHandle* mesh) noexcept;

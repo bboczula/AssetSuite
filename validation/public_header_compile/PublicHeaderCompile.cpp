@@ -146,6 +146,19 @@ static_assert(std::is_same_v<
 		uint64_t,
 		uint64_t*)>);
 static_assert(std::is_same_v<
+	decltype(&AssetSuite::FindMeshSubmesh),
+	AssetSuite::Result (*)(AssetSuite::ContextHandle, AssetSuite::MeshHandle, const char*, uint32_t*)>);
+static_assert(std::is_same_v<
+	decltype(&AssetSuite::CopyMeshVertices),
+	AssetSuite::Result (*)(
+		AssetSuite::ContextHandle,
+		AssetSuite::MeshHandle,
+		uint32_t,
+		AssetSuite::MeshAttributeFlags,
+		void*,
+		uint64_t,
+		uint64_t*)>);
+static_assert(std::is_same_v<
 	decltype(&AssetSuite::ReleaseImage),
 	AssetSuite::Result (*)(AssetSuite::ContextHandle, AssetSuite::ImageHandle*)>);
 static_assert(std::is_same_v<
@@ -197,6 +210,17 @@ int main()
 		nullptr,
 		0,
 		&pixelByteCount);
+	uint32_t submeshIndex = 0;
+	const AssetSuite::Result findNullMeshResult = AssetSuite::FindMeshSubmesh(context, mesh, "Earth_Mesh", &submeshIndex);
+	uint64_t vertexByteCount = 0;
+	const AssetSuite::Result copyNullMeshResult = AssetSuite::CopyMeshVertices(
+		context,
+		mesh,
+		0,
+		AssetSuite::MeshAttributeFlags::Position,
+		nullptr,
+		0,
+		&vertexByteCount);
 	const AssetSuite::Result releaseNullImageResult = AssetSuite::ReleaseImage(context, &image);
 	const AssetSuite::Result releaseNullMeshResult = AssetSuite::ReleaseMesh(context, &mesh);
 	const AssetSuite::Result releaseNullBlobResult = AssetSuite::ReleaseBlob(context, &blob);
@@ -219,6 +243,10 @@ int main()
 		getNullMeshResult == AssetSuite::Result::ErrorUnknown ||
 		copyNullImageResult == AssetSuite::Result::ErrorUnknown ||
 		pixelByteCount != 0 ||
+		findNullMeshResult == AssetSuite::Result::ErrorUnknown ||
+		submeshIndex != 0 ||
+		copyNullMeshResult == AssetSuite::Result::ErrorUnknown ||
+		vertexByteCount != 0 ||
 		releaseNullImageResult == AssetSuite::Result::ErrorUnknown ||
 		releaseNullMeshResult == AssetSuite::Result::ErrorUnknown ||
 		releaseNullBlobResult == AssetSuite::Result::ErrorUnknown ||

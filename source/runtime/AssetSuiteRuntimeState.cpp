@@ -581,11 +581,13 @@ size_t AssetSuite::Internal::RuntimeState::ImageStorage::LiveCount() const noexc
 
 AssetSuite::MeshHandle AssetSuite::Internal::RuntimeState::MeshStorage::Create(
 	MeshDesc desc,
-	std::vector<uint8_t> bytes)
+	std::vector<uint8_t> bytes,
+	MeshGeometry geometry)
 {
 	auto mesh = std::make_unique<AssetSuiteMesh_t>();
 	mesh->desc = desc;
 	mesh->bytes = std::move(bytes);
+	mesh->geometry = std::move(geometry);
 
 	MeshHandle handle = mesh.get();
 	meshes.push_back(std::move(mesh));
