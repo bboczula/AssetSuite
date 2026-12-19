@@ -17,8 +17,6 @@ namespace AssetSuite::Internal
 		RuntimeContext& operator=(const RuntimeContext&) = delete;
 
 		const ContextDesc& Descriptor() const noexcept;
-		Manager& LegacyManager() noexcept;
-		const Manager& LegacyManager() const noexcept;
 		RuntimeState::AllocatorPolicy& AllocatorPolicy() noexcept;
 		RuntimeState::Diagnostics& Diagnostics() noexcept;
 		const RuntimeState::Diagnostics& Diagnostics() const noexcept;
@@ -48,7 +46,6 @@ namespace AssetSuite::Internal
 
 		ContextDesc desc;
 		RuntimeState state;
-		Manager manager;
 		LoggingState logging;
 	};
 }

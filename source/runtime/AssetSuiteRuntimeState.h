@@ -195,37 +195,12 @@ namespace AssetSuite::Internal
 			void RegisterWith(CodecRegistry& registry);
 		};
 
-		struct FileInfo
-		{
-			std::filesystem::path fullName;
-			std::filesystem::path extension;
-		};
-
-		struct ImageInfo
-		{
-			UINT width = 0;
-			UINT height = 0;
-			ImageFormat format = ImageFormat::Unknown;
-		};
-
-		struct MeshInfo
-		{
-			UINT numOfVertices = 0;
-			UINT numOfIndices = 0;
-		};
-
 		RuntimeState();
 		~RuntimeState();
 
 		RuntimeState(const RuntimeState&) = delete;
 		RuntimeState& operator=(const RuntimeState&) = delete;
 
-		FileInfo fileInfo;
-		ImageInfo imageInfo;
-		MeshInfo meshInfo;
-		std::vector<uint8_t> rawBuffer;
-		std::vector<BYTE> decodedBuffer;
-		std::vector<BYTE> formattedBuffer;
 		CodecStorage codecs;
 		AllocatorPolicy allocatorPolicy;
 		Diagnostics diagnostics;

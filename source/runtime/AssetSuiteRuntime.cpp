@@ -78,7 +78,6 @@ namespace
 AssetSuite::Internal::RuntimeContext::RuntimeContext(const ContextDesc& desc)
 	: desc(desc)
 	, state()
-	, manager(state)
 	, logging()
 {
 }
@@ -88,16 +87,6 @@ AssetSuite::Internal::RuntimeContext::~RuntimeContext() = default;
 const AssetSuite::ContextDesc& AssetSuite::Internal::RuntimeContext::Descriptor() const noexcept
 {
 	return desc;
-}
-
-AssetSuite::Manager& AssetSuite::Internal::RuntimeContext::LegacyManager() noexcept
-{
-	return manager;
-}
-
-const AssetSuite::Manager& AssetSuite::Internal::RuntimeContext::LegacyManager() const noexcept
-{
-	return manager;
 }
 
 AssetSuite::Internal::RuntimeState::AllocatorPolicy&
