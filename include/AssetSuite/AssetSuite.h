@@ -146,6 +146,35 @@ namespace AssetSuite
 		const char* name,
 		uint32_t* outSubmeshIndex);
 
+	// Copies the name of a submesh into a caller-owned buffer as a
+	// null-terminated UTF-8 string. Together with MeshDesc::submeshCount this
+	// lists every submesh of a mesh without reading the source file again. For
+	// Wavefront OBJ the name is the "g" group name without trailing whitespace,
+	// the same name FindMeshSubmesh looks up. A submesh with no name, such as
+	// triangles before the first group, has the empty string.
+	//
+	// outByteCount is optional. When it is not null it receives the number of
+	// bytes written including the terminating null on success, the required
+	// size on Result::ErrorOutputBufferTooSmall, and zero on any other failure.
+	// Passing a null destination with destinationSize zero is a valid size
+	// query: it returns Result::ErrorOutputBufferTooSmall with the required
+	// size.
+	//
+	// Passing a null context returns Result::ErrorInvalidContext. Passing a
+	// null, stale, or foreign-context mesh handle returns
+	// Result::ErrorInvalidHandle. A submeshIndex not below
+	// MeshDesc::submeshCount, or a null destination with a non-zero
+	// destinationSize, returns Result::ErrorInvalidArgument. A destinationSize
+	// below the required size returns Result::ErrorOutputBufferTooSmall and
+	// writes nothing to destination.
+	ASSET_SUITE_API Result GetMeshSubmeshName(
+		ContextHandle context,
+		MeshHandle mesh,
+		uint32_t submeshIndex,
+		char* destination,
+		uint64_t destinationSize,
+		uint64_t* outByteCount);
+
 	// Copies one vertex attribute of one submesh into a caller-owned buffer as
 	// 32-bit floats. The data is a non-indexed triangle list: three vertices
 	// per triangle, in file order, with quads split into two triangles. Each

@@ -275,6 +275,10 @@ AssetSuite::Result LoadEarth(const char* path, std::vector<float>& positions, st
 ```
 
 A name that no submesh has returns `AssetSuite::Result::ErrorNotFound`.
+To list the submeshes instead, loop from `0` to `MeshDesc::submeshCount - 1`
+and call `AssetSuite::GetMeshSubmeshName`. It copies each name as a
+null-terminated string and supports the same size query. Triangles before the
+first group form a submesh whose name is the empty string.
 Requesting an attribute the mesh does not have, such as `TexCoord` for an OBJ
 file without `vt` lines, returns `AssetSuite::Result::ErrorUnsupportedFormat`;
 `MeshDesc::attributeFlags` says up front which attributes are available.

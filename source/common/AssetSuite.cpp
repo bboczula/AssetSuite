@@ -549,6 +549,62 @@ AssetSuite::Result AssetSuite::FindMeshSubmesh(
 	return Result::ErrorNotFound;
 }
 
+AssetSuite::Result AssetSuite::GetMeshSubmeshName(
+	ContextHandle context,
+	MeshHandle mesh,
+	uint32_t submeshIndex,
+	char* destination,
+	uint64_t destinationSize,
+	uint64_t* outByteCount)
+{
+	if (outByteCount)
+	{
+		*outByteCount = 0;
+	}
+
+	if (!context)
+	{
+		return Result::ErrorInvalidContext;
+	}
+
+	const AssetSuiteMesh_t* storedMesh = context->Runtime().MeshStorage().Get(mesh);
+	if (!storedMesh)
+	{
+		return Result::ErrorInvalidHandle;
+	}
+
+	if (submeshIndex >= storedMesh->desc.submeshCount || (!destination && destinationSize != 0))
+	{
+		return Result::ErrorInvalidArgument;
+	}
+
+	const auto& submeshes = storedMesh->geometry.submeshes;
+	if (submeshes.size() != storedMesh->desc.submeshCount)
+	{
+		return Result::ErrorMalformedData;
+	}
+
+	const std::string& name = submeshes[submeshIndex].name;
+	const uint64_t requiredSize = static_cast<uint64_t>(name.size()) + 1;
+	if (destinationSize < requiredSize)
+	{
+		if (outByteCount)
+		{
+			*outByteCount = requiredSize;
+		}
+
+		return Result::ErrorOutputBufferTooSmall;
+	}
+
+	std::memcpy(destination, name.c_str(), static_cast<size_t>(requiredSize));
+	if (outByteCount)
+	{
+		*outByteCount = requiredSize;
+	}
+
+	return Result::Success;
+}
+
 AssetSuite::Result AssetSuite::CopyMeshVertices(
 	ContextHandle context,
 	MeshHandle mesh,
