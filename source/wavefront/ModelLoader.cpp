@@ -78,7 +78,68 @@ bool AssetSuite::ModelLoader::Decode(std::vector<BYTE>& output, BYTE* buffer, Me
 		GenerateTangents();
 	}
 
+	FillDescriptor(descriptor);
+
 	return true;
+}
+
+void AssetSuite::ModelLoader::FillDescriptor(MeshDescriptor& descriptor) const
+{
+	// The decoded mesh is a non-indexed triangle list: quads are split into two
+	// triangles and every triangle corner becomes its own vertex, because OBJ
+	// indexes positions, UVs and normals separately. Both counts are therefore
+	// three per triangle, and the triangle count is numOfIndices / 3.
+	const auto numOfTriangles = static_cast<UINT>(faceHandler->faces.size());
+	descriptor.numOfVertices = numOfTriangles * 3;
+	descriptor.numOfIndices = numOfTriangles * 3;
+
+	// A submesh is a run of triangles under one "g" statement. Triangles that
+	// come before the first group form a submesh of their own, and a group with
+	// no triangles is not counted.
+	UINT numOfSubmeshes = 0;
+	UINT previousOffset = 0;
+	for (const auto& group : groupHandler->groupOffset)
+	{
+		if (group.second > previousOffset)
+		{
+			numOfSubmeshes++;
+		}
+		previousOffset = group.second;
+	}
+	if (numOfTriangles > previousOffset)
+	{
+		numOfSubmeshes++;
+	}
+	descriptor.numOfSubmeshes = numOfSubmeshes;
+
+	descriptor.hasPositions = false;
+	descriptor.hasNormals = false;
+	descriptor.hasTexCoords = false;
+	descriptor.hasTangents = false;
+	if (numOfTriangles == 0)
+	{
+		return;
+	}
+
+	// Decode generates flat normals when the file has none, so every decoded
+	// triangle has positions and normals.
+	descriptor.hasPositions = true;
+	descriptor.hasNormals = true;
+
+	bool everyTriangleHasTexCoords = true;
+	for (const auto& face : faceHandler->faces)
+	{
+		if (face.textureIndex.size() < 3)
+		{
+			everyTriangleHasTexCoords = false;
+			break;
+		}
+	}
+
+	// Tangents are derived from texture coordinates, so they are only
+	// meaningful when every triangle has them.
+	descriptor.hasTexCoords = everyTriangleHasTexCoords;
+	descriptor.hasTangents = everyTriangleHasTexCoords;
 }
 
 void AssetSuite::ModelLoader::GenerateNormals()
@@ -118,6 +179,19 @@ void AssetSuite::ModelLoader::GenerateTangents()
 	// Generate Normals
 	for (unsigned int i = 0; i < faceHandler->faces.size(); i++)
 	{
+		// Tangents need texture coordinates. Faces without them, such as
+		// "f 1 2 3", get a zero tangent instead of reading past textureIndex.
+		if (faceHandler->faces[i].textureIndex.size() < 3)
+		{
+			normalHandler->tangents.push_back(MiniMath::Vector3D(0.0f, 0.0f, 0.0f));
+			for (int j = 0; j < 3; j++)
+			{
+				faceHandler->faces[i].tangentIndex.push_back(tangentIndicesCount);
+			}
+			tangentIndicesCount++;
+			continue;
+		}
+
 		// Assemble vertices for particular face
 		auto p1 = vertexHandler->GetVertexAt(faceHandler->faces[i].vertexIndex[0]);
 		auto p2 = vertexHandler->GetVertexAt(faceHandler->faces[i].vertexIndex[1]);

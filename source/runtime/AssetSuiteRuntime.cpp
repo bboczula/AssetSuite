@@ -44,6 +44,28 @@ namespace
 		}
 	}
 
+	uint32_t MeshAttributeFlagsFor(const AssetSuite::MeshDescriptor& descriptor) noexcept
+	{
+		uint32_t flags = static_cast<uint32_t>(AssetSuite::MeshAttributeFlags::None);
+		if (descriptor.hasPositions)
+		{
+			flags |= static_cast<uint32_t>(AssetSuite::MeshAttributeFlags::Position);
+		}
+		if (descriptor.hasNormals)
+		{
+			flags |= static_cast<uint32_t>(AssetSuite::MeshAttributeFlags::Normal);
+		}
+		if (descriptor.hasTangents)
+		{
+			flags |= static_cast<uint32_t>(AssetSuite::MeshAttributeFlags::Tangent);
+		}
+		if (descriptor.hasTexCoords)
+		{
+			flags |= static_cast<uint32_t>(AssetSuite::MeshAttributeFlags::TexCoord);
+		}
+		return flags;
+	}
+
 	AssetSuite::Result MapSelectedDecoderFailure() noexcept
 	{
 		// Current decoder interfaces return only bool, so a selected decoder
@@ -275,8 +297,8 @@ AssetSuite::Result AssetSuite::Internal::RuntimeContext::DecodeMeshBlob(
 		sizeof(MeshDesc),
 		descriptor.numOfVertices,
 		descriptor.numOfIndices,
-		0,
-		0
+		descriptor.numOfSubmeshes,
+		MeshAttributeFlagsFor(descriptor)
 	};
 
 	try

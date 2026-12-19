@@ -40,6 +40,7 @@ namespace AssetSuite
 		bool HasGroup(const std::string& key);
 		void Reset();
 	private:
+		void FillDescriptor(MeshDescriptor& descriptor) const;
 		VertexHandler* vertexHandler;
 		NormalHandler* normalHandler;
 		FaceHandler* faceHandler;
